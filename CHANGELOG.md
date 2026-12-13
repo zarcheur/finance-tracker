@@ -1,5 +1,12 @@
 # Finance Tracker releases
 
+## 2.2.0 · Payables and monthly commitments · 2026-12-13
+
+- Set aside money from one or more wallets for bills and loans. Allocations reduce available funds without recording an expense.
+- Record partial payments, review payment history and reverse mistakes.
+- Schedule weekly or monthly payables with an optional end date. Review upcoming payments on Home.
+- Expand the available balance breakdown on Home and explore expenses with updated chart colors.
+
 ## 2.1.0 · Wallets and spending overview · 2026-12-13
 
 - Create wallets with opening balances, maintaining amounts and low-balance alerts. Keep savings and restricted funds separate from spendable money.

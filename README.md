@@ -1,4 +1,4 @@
-# Finance Tracker 2.1.0
+# Finance Tracker 2.2.0
 
 A single-owner tracker for Philippine pesos. Review natural-language entries,
 filter transactions, explore monthly insights and add transactions offline.
