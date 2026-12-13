@@ -112,3 +112,13 @@
   --c-salary:var(--ok); --b-salary:var(--ok);
   --c-gift:var(--ok); --b-gift:var(--ok);
 }
+
+/* Keep the expense ring and its legend in sync across skins. */
+:root[data-theme="light"] .expense-body {
+  --b-shopping:#B55C73; --b-food:#CA7849; --b-education:#8471B1; --b-entertainment:#769352;
+  --b-health:#378C84; --b-bills:#BA9136; --b-transportation:#4C83AD; --b-general:#8A8380;
+}
+:root[data-theme="dark"] .expense-body {
+  --b-shopping:#DB8A9C; --b-food:#EBAB7A; --b-education:#AB9AD9; --b-entertainment:#A6C58B;
+  --b-health:#69B9B0; --b-bills:#E2C36E; --b-transportation:#80B1DB; --b-general:#ACAFB8;
+}

@@ -70,15 +70,17 @@ export function refreshCharts(state) {
       location.hash = "#/transactions";
     });
     if (data.allocated) {
+      const details = el("details", "funding-details");
       const summary = el("div", "funding-note");
+      details.append(el("summary", "", "Available to spend · Breakdown"), summary);
       const liquid = data.totals.total - data.totals.savings - data.totals.restricted;
       for (const [label, value] of [["Liquid balances", liquid], ["Maintaining", data.totals.reserved],
         ["Set aside for payables", data.allocated], ["Available to spend", data.totals.available]]) {
         summary.append(el("span", "", label), el("b", "", amount(value)));
       }
-      list.insertBefore(summary, list.querySelector("button"));
+      list.querySelector("small").replaceWith(details);
       if (data.items.some(w => w.allocated && w.current < w.maintaining_centavos + w.allocated)) {
-        summary.append(el("span", "wide bad", "Some reserved funds have been spent. Review Wallets."));
+        details.after(el("p", "bad", "Some reserved funds have been spent. Review Wallets."));
       }
     }
     return list;
