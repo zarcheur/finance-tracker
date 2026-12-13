@@ -99,10 +99,11 @@ def overview():
                           opening_centavos=w.opening_centavos, opening_date=w.opening_date.isoformat(),
                           maintaining_centavos=w.maintaining_centavos,
                           low_balance_centavos=w.low_balance_centavos,
-                          current=b.current, available=b.available, spent=spent, payments=count,
+                          current=b.current, allocated=b.allocated, available=b.available, spent=spent, payments=count,
                           previous=spending.get((w.id, False), (0, 0))[0]))
     unassigned = db.session.scalar(select(func.count(Tx.id)).where(~Tx.id.in_(select(Link.transaction_id))))
-    return jsonify(items=items, totals=totals, unassigned=unassigned, fees=fees)
+    return jsonify(items=items, totals=totals, unassigned=unassigned, fees=fees,
+                   allocated=sum(b.allocated for b in balances.values()))
 
 
 @api.post("/wallets")
@@ -161,9 +162,18 @@ def save_wallet(wid=None):
         if wid and day > w.opening_date and db.session.scalar(select(Movement.id).where(
                 (Movement.source_id == wid) | (Movement.target_id == wid), Movement.occurred_on < day)):
             raise Invalid("opening_date", "Keep the opening date before or on your first movement.")
+        if wid and db.session.scalar(select(models.Payment.id).where(
+                models.Payment.wallet_id == wid, models.Payment.occurred_on < day)):
+            raise Invalid("opening_date", "Keep the opening date on or before the first payment.")
         w.opening_date = day
     if "archived" in data:
         w.archived_at = models.utc_now() if data["archived"] else None
+    if wid and db.session.scalar(select(models.Allocation.wallet_id).where(models.Allocation.wallet_id == wid)):
+        if w.archived_at or group != "liquid":
+            raise Invalid("wallet", "Release this wallet’s allocations in Payables first.")
+        balance = balance_for(w)
+        if balance.current < balance.maintaining + balance.allocated:
+            raise Invalid("wallet", "Keep enough funds for this wallet’s allocations.")
     db.session.add(w)
     db.session.flush()
     p.wallet_id = w.id
@@ -227,6 +237,8 @@ def movement(mid, deleted=False):
     move = db.session.scalar(select(Movement).where(Movement.id == mid).with_for_update())
     if not move or bool(move.deleted_at) != deleted:
         abort(404)
+    if db.session.scalar(select(models.Payment.id).where(models.Payment.principal_id == mid)):
+        raise Invalid("payment", "Reverse this payment in Payables.")
     return move
 
 
@@ -332,6 +344,8 @@ def history(filters, total, income, expense, limit, offset, serialize):
         moves.append(Movement.target_id.is_not(None))
     elif kind == "adjustment":
         moves.append(Movement.target_id.is_(None))
+        moves.append(~Movement.id.in_(select(models.Payment.principal_id).where(
+            models.Payment.principal_id.is_not(None))))
     if request.args.get("month") != "all":
         moves.append(Movement.occurred_on.between(*month_bounds(models.today())))
     if wid and wid != "unassigned":
@@ -358,6 +372,13 @@ def history(filters, total, income, expense, limit, offset, serialize):
         entries[m.id] = data
         if m.fee_id in rows:
             rows[m.fee_id]["movement"] = data
+    payment = models.Payment
+    for x in db.session.scalars(select(payment).where(
+            payment.principal_id.in_(mids) | payment.expense_id.in_(ids))):
+        if x.principal_id in entries:
+            entries[x.principal_id].update(type="principal", payable_id=x.payable_id)
+        if x.expense_id in rows:
+            rows[x.expense_id]["payable_id"] = x.payable_id
     items = [(entries if move else rows)[i] for i, move in page if i in (entries if move else rows)]
     return jsonify(items=items, total=total, limit=limit, offset=offset,
                    sum_income_centavos=income or 0, sum_expense_centavos=expense or 0)

@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 
 from .extensions import db
-from .models import Transaction, Wallet, WalletAssignment, Movement, WalletProfile
+from .models import Transaction, Wallet, WalletAssignment, Movement, WalletProfile, Allocation
 
 @dataclass(frozen=True)
 class WalletBalance:
@@ -10,6 +10,7 @@ class WalletBalance:
     maintaining: int = 0
     savings: bool = False
     restricted: bool = False
+    allocated: int = 0
 
     def __post_init__(self) -> None:
         if type(self.current) is not int or type(self.maintaining) is not int:
@@ -27,14 +28,14 @@ class WalletBalance:
 
     @property
     def available(self) -> int:
-        return 0 if self.savings or self.restricted else max(0, self.current - self.maintaining)
+        return 0 if self.savings or self.restricted else max(0, self.current - self.maintaining - self.allocated)
 
     def after_debit(self, amount: int, fee: int = 0) -> "WalletBalance":
         if type(amount) is not int or type(fee) is not int:
             raise TypeError("Use integer centavos for amounts and fees.")
         if amount <= 0 or fee < 0:
             raise ValueError("Enter a positive amount and a nonnegative fee.")
-        return WalletBalance(self.current - amount - fee, self.maintaining, self.savings, self.restricted)
+        return WalletBalance(self.current - amount - fee, self.maintaining, self.savings, self.restricted, self.allocated)
 
 
 def balances_for(wallets, profiles):
@@ -62,8 +63,11 @@ def balances_for(wallets, profiles):
         for wid, delta in db.session.execute(stmt):
             # PostgreSQL returns Decimal for SUM(bigint). No fractional centavos exist.
             changes[wid] += int(delta)
+    allocated = dict(db.session.execute(db.select(Allocation.wallet_id, db.func.sum(Allocation.amount_centavos))
+                                        .group_by(Allocation.wallet_id)).all())
     return {w.id: WalletBalance(w.opening_centavos + changes[w.id], w.maintaining_centavos,
-                                w.is_savings, bool(profiles.get(w.id) and profiles[w.id].restricted))
+                                w.is_savings, bool(profiles.get(w.id) and profiles[w.id].restricted),
+                                int(allocated.get(w.id, 0)))
             for w in wallets}
 
 

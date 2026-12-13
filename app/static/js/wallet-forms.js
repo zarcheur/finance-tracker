@@ -17,14 +17,14 @@ export function action(title, run, cls = "") {
   return button;
 }
 
-function field(form, title, node, wide = false) {
+export function field(form, title, node, wide = false) {
   const label = el("label", "field" + (wide ? " wide" : ""), title);
   label.append(node);
   form.append(label);
   return node;
 }
 
-function input(form, label, value, type = "text", wide = false) {
+export function input(form, label, value, type = "text", wide = false) {
   const node = el("input");
   node.type = type;
   node.required = true;
@@ -33,7 +33,7 @@ function input(form, label, value, type = "text", wide = false) {
   return field(form, label, node, wide);
 }
 
-function currency(form, label, value, optional = false) {
+export function currency(form, label, value, optional = false) {
   const node = input(form, label + " (₱)", value == null ? "" : pesos(value));
   formatPesoInput(node);
   node.placeholder = "0.00";
@@ -46,7 +46,7 @@ function currency(form, label, value, optional = false) {
   };
 }
 
-function choice(form, label, options, value) {
+export function choice(form, label, options, value) {
   const select = el("select");
   for (const [key, title] of Object.entries(options)) select.add(new Option(title, key));
   select.value = value;
@@ -63,7 +63,7 @@ function checkbox(form, title, checked) {
   return node;
 }
 
-function dialog(state, form, title, submit, run, extra) {
+export function dialog(state, form, title, submit, run, extra) {
   const alert = el("p", "bad wide");
   alert.setAttribute("role", "alert");
   const buttons = el("div", "actions wide");

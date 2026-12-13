@@ -21,6 +21,12 @@ export function badge(category, emoji) {
 }
 
 export function edit(state, item) {
+  if (item.payable_id) {
+    state.focusPayable = item.payable_id;
+    state.showPaymentHistory = true;
+    location.hash = "#/payables";
+    return;
+  }
   if (item.movement || item.type === "transfer") return transferForm(state, item.movement ?? item);
   if (item.type === "adjustment") return adjustment(state, item);
   const {id, created_at, ...fields} = item;

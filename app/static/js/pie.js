@@ -45,7 +45,7 @@ function breakdownRow(row, total, select) {
 export function fundsList(rows, total, select) {
   const body = el("div", "funds-list");
   body.append(el("b", "funds-total", amount(total)),
-    el("small", "", "Spendable now, excluding reserves, savings and restricted funds."));
+    el("small", "", "Spendable now, excluding reserves, payables, savings and restricted funds."));
   if (!rows.length) body.append(el("p", "muted", "No spendable funds yet."));
   for (const row of rows) {
     const key = breakdownRow(row, total, select);

@@ -1,7 +1,8 @@
+import {refreshPayables} from "./views/payables.js";
 import {setupSync} from "./queue.js";
 import {refreshInsights} from "./views/insights.js";
 import {openAppearanceDialog} from "./appearance.js";
-import {shiftMonth, today} from "./format.js";
+import {longDate, shiftMonth, today} from "./format.js";
 import {icon} from "./icons.js";
 import {phone, route, updateMonth} from "./router.js";
 import {setupComposer} from "./composer.js";
@@ -15,6 +16,7 @@ const state = {
   wallets: cachedWallets(),
   refresh(ids = []) {
     state.walletReady = refreshWallets(state);
+    state.payReady = refreshPayables(state);
     if (state.route === "#/home") refreshCharts(state);
     else if (state.route === "#/transactions") state.history.reload(ids);
     else if (state.route === "#/insights") refreshInsights(state);
@@ -138,6 +140,16 @@ drawer(false);
 route(state);
 
 setupSync(() => state.refresh());
+let lastDay = today();
+function checkDay() {
+  if (!document.hidden && lastDay !== today()) {
+    lastDay = today();
+    if (state.route === "#/home") document.querySelector("#hc .today h2").textContent = longDate(lastDay);
+    state.refresh();
+  }
+}
+document.addEventListener("visibilitychange", checkDay);
+setInterval(checkDay, 60000);
 try { localStorage.setItem("ft.entry", "enabled"); } catch { /* Storage disabled. */ }
 nav.querySelector("form").addEventListener("submit", () => {
   try { localStorage.removeItem("ft.entry"); localStorage.removeItem("ft.wallets"); } catch { /* Storage disabled. */ }

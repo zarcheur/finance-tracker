@@ -27,6 +27,10 @@ function tile(state, w) {
   if (w.classification === "liquid") card.append(el("small", "muted", show(state, w.available) + " available"));
   else card.append(el("small", "muted", "Excluded from available cash"));
   if (w.maintaining_centavos) card.append(el("small", "muted", "Maintaining " + show(state, w.maintaining_centavos)));
+  if (w.allocated) {
+    card.append(el("small", "muted", "For payables " + show(state, w.allocated)));
+    if (w.current < w.allocated + w.maintaining_centavos) card.append(el("small", "bad", "Reserved funds shortfall"));
+  }
   const actions = el("div", "wallet-tools");
   actions.append(action("Income", () => quickEntry(state, w, "income")),
     action("Expense", () => quickEntry(state, w, "expense")));
@@ -47,6 +51,11 @@ function totals(state, data) {
     ["savings","Savings"], ["restricted","Restricted"]]) {
     const cell = el("div");
     cell.append(el("small", "muted", label), el("b", "", show(state, data.totals[key])));
+    strip.append(cell);
+  }
+  if (data.allocated) {
+    const cell = el("div");
+    cell.append(el("small", "muted", "For payables"), el("b", "", show(state, data.allocated)));
     strip.append(cell);
   }
   return strip;

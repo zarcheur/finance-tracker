@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block page %}
-{% set routes = [('home', 'Home', 'home'), ('wallets', 'Wallets', 'wallet'), ('transactions', 'Transactions', 'list'), ('insights', 'Insights', 'chart')] %}
+{% set routes = [('home', 'Home', 'home'), ('wallets', 'Wallets', 'wallet'), ('payables', 'Payables', 'calendar'), ('transactions', 'Transactions', 'list'), ('insights', 'Insights', 'chart')] %}
 <div id="app">
   <nav id="nav" aria-label="Sidebar">
     <div class="brand">
@@ -8,7 +8,7 @@
       Finance Tracker
     </div>
     {% for route, label, symbol in routes %}
-    <a href="#/{{ route }}"><span class="nl" data-icon="{{ symbol }}">{{ label }}</span></a>
+    <a data-tab href="#/{{ route }}"><span class="nl" data-icon="{{ symbol }}">{{ label }}</span></a>
     {% endfor %}
     <div class="nav-div"></div>
     <button id="more-toggle" type="button" data-icon="more" aria-label="More options"
@@ -46,8 +46,8 @@
   </main>
   <nav id="bnav" aria-label="Bottom tabs">
     {% for route, label, symbol in routes %}
-    <a href="#/{{ route }}" data-icon="{{ symbol }}">{{ "Txns" if route == "transactions" else label }}</a>
-    {% if loop.index == 2 %}
+    <a data-tab href="#/{{ route }}" data-icon="{{ symbol }}">{{ "Txns" if route == "transactions" else label }}</a>
+    {% if loop.index == 3 %}
     <button class="pri" data-add data-icon="plus" aria-label="Add"></button>
     {% endif %}
     {% endfor %}

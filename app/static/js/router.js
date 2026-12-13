@@ -1,6 +1,7 @@
 import {monthLabel, shortMonth, today} from "./format.js";
 import {transactions} from "./views/transactions.js";
 import {refreshWallets} from "./views/wallets.js";
+import {payables, refreshPayables} from "./views/payables.js";
 import {home, refreshCharts} from "./views/home.js";
 import {insights} from "./views/insights.js";
 
@@ -8,6 +9,7 @@ export const phone = matchMedia("(max-width: 820px)");
 
 const views = new Map([
   ["#/wallets", ["Wallets", () => document.createDocumentFragment()]],
+  ["#/payables", ["Payables", payables]],
   ["#/home", ["Home", home]],
   ["#/transactions", ["Transactions", transactions]],
   ["#/insights", ["Insights", insights]],
@@ -30,6 +32,7 @@ export function route(state) {
   state.route = location.hash;
   const [title, render] = views.get(state.route);
   document.querySelector(".top [data-add]").hidden = state.route === "#/home";
+  document.querySelector(".month-picker").hidden = state.route === "#/payables";
   document.title = title + " · Finance Tracker";
   document.querySelector(".title").textContent = title;
   for (const link of document.querySelectorAll('nav a[href^="#/"]')) {
@@ -49,6 +52,7 @@ export function route(state) {
     view.append(panel);
   }
   state.walletReady = refreshWallets(state);
+  state.payReady = refreshPayables(state);
   if (state.route === "#/home") refreshCharts(state);
   updateMonth(state);
   void view.offsetWidth;

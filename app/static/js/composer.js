@@ -1,3 +1,4 @@
+import {reviewPayable} from "./views/payables.js";
 import {picker, confirmBalances} from "./wallet-data.js";
 import {transferForm} from "./wallet-forms.js";
 import {enqueue} from "./queue.js";
@@ -221,6 +222,10 @@ export function setupComposer(state, saved) {
       const result = await api("parse", "POST", {text: sentence.value, default_date: state.defaultDate});
       await state.walletReady;
       reset();
+      if (result.payable) {
+        await reviewPayable(state, result.payable, () => { sentence.value = ""; reset(); resize(); });
+        return;
+      }
       if (result.transfer) {
         transferForm(state, result.transfer, () => { sentence.value = ""; reset(); resize(); });
         return;

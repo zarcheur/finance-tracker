@@ -121,7 +121,12 @@ def parse() -> Response:
                                               message="Use at most 500 characters.")])
     from .wallet import wallets, profiles
     text = clean(text, "text", 500)
-    pick, move = recognize(text, today, default, wallets(), profiles())
+    from .payables import parse_command
+    rows, prefs = wallets(), profiles()
+    command = parse_command(text, rows, prefs)
+    if command:
+        return jsonify(items=[], issues=[], payable=command)
+    pick, move = recognize(text, today, default, rows, prefs)
     if move:
         return jsonify(items=[], issues=[], transfer=move)
     result = asdict(parse_text(text, today, default))
@@ -240,6 +245,8 @@ def existing(row_id: int) -> Tx:
     row = db.session.scalar(select(Tx).where(Tx.id == row_id).with_for_update())
     if row is None:
         abort(404)
+    if db.session.scalar(select(models.Payment.id).where(models.Payment.expense_id == row_id)):
+        raise Invalid("payment", "Reverse this payment in Payables.")
     if db.session.scalar(select(models.Movement.id).where(models.Movement.fee_id == row_id)):
         raise Invalid("fee", "Edit this fee through its transfer.")
     return row

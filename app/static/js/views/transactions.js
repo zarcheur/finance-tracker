@@ -99,7 +99,7 @@ export function transactionRow(state, item, flash) {
   const meta = el("small", "muted");
   if (item.source_id) {
     const from = walletName(state, item.source_id);
-    const title = item.target_id ? from + " → " + walletName(state, item.target_id) : from + " · Adjustment";
+    const title = item.target_id ? from + " → " + walletName(state, item.target_id) : from + (item.payable_id ? " · Loan payment" : " · Adjustment");
     detail.append(el("strong", "description", title), el("small", "muted", item.description +
       (item.fee_centavos ? " · Fee " + amount(item.fee_centavos) : "")));
     row.append(badge("general", item.target_id ? "⇄" : "≋"), detail,

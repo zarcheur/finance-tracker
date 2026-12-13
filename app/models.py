@@ -132,3 +132,44 @@ class Movement(db.Model):
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     request_key: Mapped[str | None] = mapped_column(db.String(36), unique=True)
     digest: Mapped[str | None] = mapped_column(db.String(64))
+
+
+class Payable(db.Model):
+    __tablename__ = "payables"
+    __table_args__ = (CheckConstraint("amount_centavos > 0"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(db.String(80))
+    payee: Mapped[str] = mapped_column(db.String(100), default="")
+    notes: Mapped[str] = mapped_column(Text, default="")
+    category: Mapped[str] = mapped_column(db.String(32))
+    kind: Mapped[str] = mapped_column(db.String(12))
+    amount_centavos: Mapped[int]
+    due: Mapped[date] = mapped_column(index=True)
+    frequency: Mapped[str] = mapped_column(db.String(12), default="once")
+    anchor: Mapped[int]
+    previous_id: Mapped[int | None] = mapped_column(db.ForeignKey("payables.id"), unique=True)
+    cancelled: Mapped[bool] = mapped_column(default=False)
+    version: Mapped[int] = mapped_column(default=1)
+    __mapper_args__ = {"version_id_col": version}
+
+
+class Allocation(db.Model):
+    __tablename__ = "allocations"
+    __table_args__ = (CheckConstraint("amount_centavos > 0"),)
+    payable_id: Mapped[int] = mapped_column(db.ForeignKey("payables.id"), primary_key=True)
+    wallet_id: Mapped[int] = mapped_column(db.ForeignKey("wallets.id"), primary_key=True, index=True)
+    amount_centavos: Mapped[int]
+
+
+class Payment(db.Model):
+    __tablename__ = "payments"
+    __table_args__ = (CheckConstraint("amount_centavos > 0 AND charges >= 0"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    payable_id: Mapped[int] = mapped_column(db.ForeignKey("payables.id"), index=True)
+    wallet_id: Mapped[int] = mapped_column(db.ForeignKey("wallets.id"))
+    amount_centavos: Mapped[int]
+    charges: Mapped[int]
+    occurred_on: Mapped[date]
+    expense_id: Mapped[int | None] = mapped_column(db.ForeignKey("transactions.id"), unique=True)
+    principal_id: Mapped[int | None] = mapped_column(db.ForeignKey("wallet_movements.id"), unique=True)
+    reversed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

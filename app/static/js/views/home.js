@@ -1,8 +1,9 @@
+import {upcoming} from "./payables.js";
 import {expenseDonut, fundsList} from "../pie.js";
 import {api} from "../api.js";
 import {el} from "../transaction-ui.js";
 import {transactionRow} from "./transactions.js";
-import {dayLabel, longDate, money, monthLabel, percent, shiftMonth, today} from "../format.js";
+import {amount, dayLabel, longDate, money, monthLabel, percent, shiftMonth, today} from "../format.js";
 import {toast} from "../toast.js";
 import {privacyButton} from "../wallet-data.js";
 
@@ -64,10 +65,23 @@ export function refreshCharts(state) {
     const rows = data.items.filter(w => !w.archived && w.classification === "liquid" && w.available > 0)
       .map(w => ({name: w.name, value: w.available, icon: w.icon, id: w.id}))
       .sort((a, b) => b.value - a.value);
-    return fundsList(rows, data.totals.available, row => {
+    const list = fundsList(rows, data.totals.available, row => {
       state.filterWallet = String(row.id);
       location.hash = "#/transactions";
     });
+    if (data.allocated) {
+      const summary = el("div", "funding-note");
+      const liquid = data.totals.total - data.totals.savings - data.totals.restricted;
+      for (const [label, value] of [["Liquid balances", liquid], ["Maintaining", data.totals.reserved],
+        ["Set aside for payables", data.allocated], ["Available to spend", data.totals.available]]) {
+        summary.append(el("span", "", label), el("b", "", amount(value)));
+      }
+      list.insertBefore(summary, list.querySelector("button"));
+      if (data.items.some(w => w.allocated && w.current < w.maintaining_centavos + w.allocated)) {
+        summary.append(el("span", "wide bad", "Some reserved funds have been spent. Review Wallets."));
+      }
+    }
+    return list;
   });
 
   load(panel("Total expenses", monthLabel(month)), async () => {
@@ -81,6 +95,15 @@ export function refreshCharts(state) {
     });
     if (month !== "0001-01") body.prepend(el("small", "comparison", comparison(summary)));
     return body;
+  });
+
+  const reminders = el("div", "wide");
+  target.append(reminders);
+  state.payReady.then(items => {
+    if (!reminders.isConnected) return;
+    if (items?.length) reminders.replaceWith(upcoming(state, items));
+    else if (!items) reminders.textContent = "Couldn’t check payment reminders.";
+    else reminders.remove();
   });
 
   const recent = panel("Recent transactions", monthLabel(month), "history wide");

@@ -150,6 +150,32 @@ Use only one deployment method.
    by wallet and Adjustment to see or reverse corrections. Wallet insights shows current
    funds and compares wallet payments with the previous month.
 
+### Payables · 2.2 review build
+
+1. Open **Payables → New payable**. Enter the bill or outstanding loan principal,
+   due date, payee and category. Choose a one-time, weekly or monthly schedule.
+2. Use **Allocate** to set a wallet’s reserved total. Repeat for another liquid
+   wallet, or enter zero to release a hold. Reservations reduce spendable funds
+   in that wallet only. They do not create an expense or move money.
+3. **Record payment** records money already paid outside the app. For split
+   payments, record one amount per wallet. Payments consume that wallet’s
+   allocation first and release excess holds as the amount owed falls.
+   Bills count as expenses. For a loan only interest and fees count as spending.
+4. Use **History → Reverse** to correct payments. Reversing restores balances
+   and outstanding debt. Set aside the funds again if needed. Cancelling an
+   open obligation keeps payment records and releases remaining holds.
+5. The app generates the next occurrence on settlement or when opened on or
+   after the due date. Each occurrence starts unfunded. Cancel the latest
+   repeating occurrence to stop future repeats. In-app reminders appear
+   throughout the final seven days, including three days and one day before
+   payment, and stay visible for overdue items. No background service is needed.
+
+Try “Allocate 2000 from BDO for Electricity”, “Pay 500 from BDO for Electricity”
+or “Add payable Internet 1500 due 2027-01-15”. Check the wallet, date and
+amount in the draft before saving. For repeated names the earliest open
+occurrence is suggested. Payables require a connection. Offline manual entries
+cannot check balances and do not settle payables.
+
 ### Install and check offline sync
 
 Open the permanent HTTPS domain online and log in. Open the three-dot sidebar menu and use Install app in Chrome

@@ -32,7 +32,10 @@ export function confirmBalances(state, items, original) {
     }
     const change = items.reduce((sum, item) => sum + delta(item), -delta(original));
     const next = w.current + change;
-    if (change < 0 && (next < w.maintaining_centavos || next <= w.low_balance_centavos && w.low_balance_centavos !== null)) {
+    if (change < 0 && w.allocated && next < w.maintaining_centavos + w.allocated) {
+      warnings.push(w.name + " would use money set aside for payables." +
+        (state.masked ? "" : " Remaining balance " + amount(next) + "."));
+    } else if (change < 0 && (next < w.maintaining_centavos || next <= w.low_balance_centavos && w.low_balance_centavos !== null)) {
       const reason = next < 0 ? "negative" : next < w.maintaining_centavos ? "below maintaining balance" : "low";
       warnings.push(w.name + " will be " + reason + (state.masked ? "." : " (" + amount(next) + ")."));
     }
@@ -44,6 +47,7 @@ export function privacyButton(state, refresh) {
   const button = document.createElement("button");
   button.type = "button";
   function update() {
+    if (state.masked) document.querySelectorAll(".due-alert").forEach(a => a.classList.remove("due-alert"));
     button.replaceChildren(icon(state.masked ? "eye-off" : "eye"));
     button.title = state.masked ? "Show balances" : "Hide balances";
     button.setAttribute("aria-label", button.title);
