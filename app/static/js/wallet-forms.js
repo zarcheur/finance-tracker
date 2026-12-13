@@ -1,5 +1,5 @@
 import {api} from "./api.js";
-import {amount, centavos, pesos, signed, today} from "./format.js";
+import {amount, centavos, formatPesoInput, pesos, signed, today} from "./format.js";
 import {openModal} from "./modal.js";
 import {toast} from "./toast.js";
 import {enqueue} from "./queue.js";
@@ -35,10 +35,9 @@ function input(form, label, value, type = "text", wide = false) {
 
 function currency(form, label, value, optional = false) {
   const node = input(form, label + " (₱)", value == null ? "" : pesos(value));
-  node.inputMode = "decimal";
+  formatPesoInput(node);
   node.placeholder = "0.00";
   node.required = !optional;
-  node.pattern = "[0-9]{1,8}([.][0-9]{1,2})?";
   return () => {
     if (!node.value && optional) return null;
     const cents = centavos(node.value);

@@ -10,11 +10,56 @@ export function pesos(cents) {
   return digits.slice(0, -2) + "." + digits.slice(-2);
 }
 
+const pesoText = /^(?:\d{1,8}|\d{1,3}(?:,\d{3}){1,2})(?:\.\d{0,2})?$/;
+
 export function centavos(value) {
-  const match = /^(\d{1,8})(?:\.(\d{0,2}))?$/.exec(value.trim());
-  if (!match) return 0;
-  const cents = Number(match[1] + (match[2] ?? "").padEnd(2, "0"));
+  const text = value.trim();
+  if (!pesoText.test(text)) return 0;
+  const [whole, fraction = ""] = text.replaceAll(",", "").split(".");
+  const cents = Number(whole + fraction.padEnd(2, "0"));
   return cents <= 1000000000 ? cents : 0;
+}
+
+export function formatPesoInput(node) {
+  node.inputMode = "decimal";
+  function group(event) {
+    if (event?.isComposing) return;
+    const text = node.value;
+    // Reject malformed pasted separators instead of silently changing the amount.
+    if (event?.inputType === "insertFromPaste" && !pesoText.test(text.trim())) return;
+    const raw = text.replaceAll(",", "");
+    if (!/^\d{1,8}(?:\.\d{0,2})?$/.test(raw)) return;
+    const formatted = raw.replace(/^\d+/, digits => digits.replace(/\B(?=(\d{3})+$)/g, ","));
+    if (text === formatted) return;
+    // Keep the same number of non-separator characters before the cursor.
+    let left = text.slice(0, node.selectionStart).replaceAll(",", "").length;
+    let pos = 0;
+    while (left && pos < formatted.length) {
+      if (formatted[pos++] !== ",") left--;
+    }
+    node.value = formatted;
+    node.setSelectionRange(pos, pos);
+  }
+  node.addEventListener("beforeinput", event => {
+    const pos = node.selectionStart;
+    if (pos !== node.selectionEnd) return;
+    // Delete the adjacent digit along with a separator so the cursor never gets stuck.
+    if (event.inputType === "deleteContentBackward" && node.value[pos - 1] === ",") {
+      node.setSelectionRange(pos - 2, pos);
+    } else if (event.inputType === "deleteContentForward" && node.value[pos] === ",") {
+      node.setSelectionRange(pos, pos + 2);
+    }
+  });
+  node.addEventListener("input", group);
+  node.addEventListener("blur", () => {
+    const text = node.value.trim();
+    if (!pesoText.test(text)) return;
+    const cents = centavos(text);
+    if (!cents && !/^0+(?:\.0{0,2})?$/.test(text)) return;
+    node.value = pesos(cents);
+    group();
+  });
+  group();
 }
 
 export function today() {

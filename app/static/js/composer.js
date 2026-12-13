@@ -2,7 +2,7 @@ import {picker, confirmBalances} from "./wallet-data.js";
 import {transferForm} from "./wallet-forms.js";
 import {enqueue} from "./queue.js";
 import {api} from "./api.js";
-import {centavos, pesos, today} from "./format.js";
+import {centavos, formatPesoInput, pesos, today} from "./format.js";
 import {toast} from "./toast.js";
 
 const examples = [
@@ -90,7 +90,7 @@ export function card(item, index, state, update) {
   const box = document.createElement("article");
   box.className = "preview-card";
   const amount = input("text", pesos(item.amount_centavos));
-  amount.inputMode = "decimal";
+  formatPesoInput(amount);
   amount.className = "amount";
   const amountField = field("Amount", amount, item.flags.amount);
   const prefix = document.createElement("span");

@@ -1,5 +1,5 @@
 import {cachedWallets} from "./wallet-data.js";
-import {centavos, today} from "./format.js";
+import {centavos, formatPesoInput, today} from "./format.js";
 import {enqueue, setupSync} from "./queue.js";
 
 const form = document.querySelector("#quick-form");
@@ -11,6 +11,8 @@ const description = document.querySelector("#quick-description");
 const wallet = document.querySelector("#quick-wallet");
 const target = document.querySelector("#quick-target");
 const fee = document.querySelector("#quick-fee");
+formatPesoInput(amount);
+formatPesoInput(fee);
 const wallets = cachedWallets();
 wallet.add(new Option("Unassigned", ""));
 target.add(new Option("Choose wallet", ""));
