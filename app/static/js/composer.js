@@ -1,6 +1,8 @@
+import {picker, confirmBalances} from "./wallet-data.js";
+import {transferForm} from "./wallet-forms.js";
 import {enqueue} from "./queue.js";
 import {api} from "./api.js";
-import {centavos, pesos, today} from "./format.js";
+import {centavos, formatPesoInput, pesos, today} from "./format.js";
 import {toast} from "./toast.js";
 
 const examples = [
@@ -11,7 +13,6 @@ const examples = [
 const sentence = document.querySelector("#sentence");
 const preview = document.querySelector("#preview");
 const cards = document.querySelector("#cards");
-const chips = document.querySelector("#examples");
 const analyze = document.querySelector("#analyze");
 const add = document.querySelector("#add");
 const discard = document.querySelector("#discard");
@@ -89,7 +90,7 @@ export function card(item, index, state, update) {
   const box = document.createElement("article");
   box.className = "preview-card";
   const amount = input("text", pesos(item.amount_centavos));
-  amount.inputMode = "decimal";
+  formatPesoInput(amount);
   amount.className = "amount";
   const amountField = field("Amount", amount, item.flags.amount);
   const prefix = document.createElement("span");
@@ -111,6 +112,28 @@ export function card(item, index, state, update) {
   detail.classList.add("wide");
   box.append(amountField, type, field("Category", select, item.flags.category),
              field("Date", date, item.flags.date), detail);
+  if (state.wallets.length) {
+    const wallet = picker(state.wallets, item.wallet_id);
+    const label = field("Wallet", wallet, false);
+    label.classList.add("wide");
+    box.append(label);
+    wallet.onchange = () => {
+      item.wallet_id = Number(wallet.value) || null;
+      if (included) included.checked = item.included_in_opening = false;
+      update();
+    };
+    let included;
+    if (index === "edit") {
+      included = input("checkbox", "yes");
+      included.required = false;
+      included.checked = Boolean(item.included_in_opening);
+      included.onchange = () => { item.included_in_opening = included.checked; };
+      const check = document.createElement("label");
+      check.className = "wide wallet-check";
+      check.append(included, "Already counted in opening balance");
+      box.append(check);
+    }
+  }
   box.addEventListener("input", () => {
     item.amount_centavos = centavos(amount.value);
     item.category = select.value;
@@ -154,7 +177,6 @@ export function setupComposer(state, saved) {
     cards.replaceChildren();
     state.notices = [];
     preview.hidden = true;
-    chips.hidden = false;
     update();
   }
 
@@ -167,7 +189,7 @@ export function setupComposer(state, saved) {
     if (state.busy) return;
     state.busy = true;
     sentence.readOnly = true;
-    cards.inert = chips.inert = true;
+    cards.inert = true;
     update();
     try {
       await action();
@@ -176,25 +198,12 @@ export function setupComposer(state, saved) {
     } finally {
       state.busy = false;
       sentence.readOnly = false;
-      cards.inert = chips.inert = false;
+      cards.inert = false;
       update();
     }
   }
 
   sentence.placeholder = examples[Math.floor(Math.random() * examples.length)];
-  for (const example of examples.slice(0, 3)) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "sbtn";
-    button.textContent = example;
-    button.addEventListener("click", () => {
-      sentence.value = example;
-      sentence.focus();
-      resize();
-      update();
-    });
-    chips.append(button);
-  }
   sentence.addEventListener("input", () => {
     reset();
     resize();
@@ -210,8 +219,12 @@ export function setupComposer(state, saved) {
     if (analyze.disabled) return;
     run(async () => {
       const result = await api("parse", "POST", {text: sentence.value, default_date: state.defaultDate});
+      await state.walletReady;
       reset();
-      chips.hidden = true;
+      if (result.transfer) {
+        transferForm(state, result.transfer, () => { sentence.value = ""; reset(); resize(); });
+        return;
+      }
       preview.hidden = false;
       state.items = result.items;
       state.notices = result.issues.map(issue => issue.message);
@@ -239,6 +252,7 @@ export function setupComposer(state, saved) {
     if (add.disabled) return;
     run(async () => {
       const items = state.items.map(({segment, flags, ...item}) => ({...item, raw_text: segment}));
+      if (!confirmBalances(state, items)) return;
       const key = crypto.randomUUID();
       const result = navigator.onLine ? await api("transactions", "POST", {items}, key) : null;
       if (!result) await enqueue(items, key);

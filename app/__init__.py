@@ -3,6 +3,7 @@ from flask import Flask
 from .config import settings
 from .extensions import db
 from .routes.api import api
+from .routes import wallet  # Register wallet endpoints on the API blueprint.
 from .routes.pages import pages
 from .security import init_security
 

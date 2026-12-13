@@ -1,3 +1,5 @@
+import {confirmBalances} from "./wallet-data.js";
+import {transferForm, adjustment} from "./wallet-forms.js";
 import {api} from "./api.js";
 import {card} from "./composer.js";
 import {today} from "./format.js";
@@ -19,6 +21,8 @@ export function badge(category, emoji) {
 }
 
 export function edit(state, item) {
+  if (item.movement || item.type === "transfer") return transferForm(state, item.movement ?? item);
+  if (item.type === "adjustment") return adjustment(state, item);
   const {id, created_at, ...fields} = item;
   const draft = {...fields, flags: {}};
   const path = "transactions/" + id;
@@ -37,6 +41,7 @@ export function edit(state, item) {
   cancel.addEventListener("click", () => modal.close());
   async function submit(deleting) {
     if (form.inert) return;
+    if (!confirmBalances(state, deleting ? [] : [draft], item)) return;
     form.inert = true;
     try {
       const {flags, ...data} = draft;

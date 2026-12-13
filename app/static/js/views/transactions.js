@@ -1,3 +1,5 @@
+import {walletName} from "../wallet-data.js";
+import {amount} from "../format.js";
 import {api} from "../api.js";
 import {dayLabel, money, signed} from "../format.js";
 import {badge, edit, el, rowFocus} from "../transaction-ui.js";
@@ -27,8 +29,24 @@ function filters(state, list) {
   for (const [slug, option] of state.categories) {
     category.add(new Option(option.emoji + " " + option.label, slug));
   }
+  if (state.filterCategory) {
+    list.kind = "expense";
+    category.value = state.filterCategory;
+    state.filterCategory = "";
+  }
+  const wallet = el("select", "q");
+  wallet.setAttribute("aria-label", "Filter by wallet");
+  list.wallet = state.filterWallet ?? "";
+  state.filterWallet = "";
+  list.updateWallets = () => {
+    wallet.replaceChildren(new Option("All wallets", ""), new Option("Unassigned", "unassigned"));
+    for (const w of state.wallets) wallet.add(new Option(w.name + (w.archived ? " (archived)" : ""), w.id));
+    wallet.value = list.wallet;
+  };
+  list.updateWallets();
+  wallet.onchange = () => { list.wallet = wallet.value; update(); };
   const clear = action("Clear", () => {
-    category.value = search.value = "";
+    list.wallet = wallet.value = category.value = search.value = "";
     list.kind = "";
     search.focus();
     update();
@@ -46,17 +64,21 @@ function filters(state, list) {
     list.limit = PAGE;
     list.timer = setTimeout(() => list.reload(), delay);
   }
-  for (const label of ["All", "Income", "Expense"]) {
+  for (const label of ["All", "Income", "Expense", "Transfer", "Adjustment"]) {
     const button = action(label, () => {
       list.kind = button.value;
+      if (["transfer", "adjustment"].includes(list.kind)) category.value = "";
       update();
     });
     button.value = label === "All" ? "" : label.toLowerCase();
     types.append(button);
   }
   search.addEventListener("input", () => update(250));
-  category.addEventListener("change", () => update());
-  bar.append(search, types, category, clear);
+  category.addEventListener("change", () => {
+    if (category.value && ["transfer", "adjustment"].includes(list.kind)) list.kind = "";
+    update();
+  });
+  bar.append(search, wallet, types, category, clear);
   bar.addEventListener("focusin", event => {
     const bounds = bar.getBoundingClientRect();
     const target = event.target.getBoundingClientRect();
@@ -68,17 +90,26 @@ function filters(state, list) {
   return bar;
 }
 
-function transactionRow(state, item, flash) {
-  const {label, emoji} = state.categories.get(item.category);
+export function transactionRow(state, item, flash) {
+  const {label, emoji} = state.categories.get(item.category) ?? {};
   const row = action("", () => edit(state, item));
   row.className = "tx-row" + (flash ? " flash" : "");
   row.dataset.id = item.id;
   const detail = el("span", "tx-detail");
   const meta = el("small", "muted");
+  if (item.source_id) {
+    const from = walletName(state, item.source_id);
+    const title = item.target_id ? from + " → " + walletName(state, item.target_id) : from + " · Adjustment";
+    detail.append(el("strong", "description", title), el("small", "muted", item.description +
+      (item.fee_centavos ? " · Fee " + amount(item.fee_centavos) : "")));
+    row.append(badge("general", item.target_id ? "⇄" : "≋"), detail,
+      el("b", "amount", item.target_id ? amount(item.amount_centavos) : signed(item.amount_centavos)));
+    return row;
+  }
   const pill = el("span", "pill p-sub", label);
   pill.style.setProperty("--sc", "var(--c-" + item.category + ")");
   pill.style.setProperty("--tint", "var(--b-" + item.category + ")");
-  meta.append(pill, " · " + item.type);
+  meta.append(pill, " · " + walletName(state, item.wallet_id) + (item.included_in_opening ? " · Already counted" : ""));
   detail.append(el("strong", "description", item.description), meta);
   row.append(badge(item.category, emoji), detail, el("b", "amount " + item.type, money(item)));
   return row;
@@ -88,7 +119,7 @@ function grouped(state, rows, limit, ids) {
   const fragment = document.createDocumentFragment();
   const totals = new Map();
   for (const item of rows) {
-    const value = item.type === "income" ? item.amount_centavos : -item.amount_centavos;
+    const value = item.source_id ? 0 : item.type === "income" ? item.amount_centavos : -item.amount_centavos;
     totals.set(item.occurred_on, (totals.get(item.occurred_on) ?? 0) + value);
   }
   let day;
@@ -146,7 +177,7 @@ export function transactions(state) {
   const footer = el("div", "tx-footer");
   const list = {
     kind: "", query: "", category: "", revision: 0, month: state.month, limit: PAGE,
-    filtered() { return Boolean(this.kind || this.query || this.category); },
+    filtered() { return Boolean(this.wallet || this.kind || this.query || this.category); },
     dispose() {
       clearTimeout(this.timer);
       this.revision++;
@@ -165,7 +196,8 @@ export function transactions(state) {
       list.limit = PAGE;
       list.month = state.month;
     }
-    const params = new URLSearchParams({month: list.month});
+    const params = new URLSearchParams({month: list.month, include_moves: "1"});
+    if (list.wallet) params.set("wallet", list.wallet);
     if (list.query) params.set("q", list.query);
     if (list.kind) params.set("type", list.kind);
     if (list.category) params.set("category", list.category);
@@ -177,6 +209,7 @@ export function transactions(state) {
     results.setAttribute("aria-busy", "true");
     try {
       const page = await readPage(list, params, append, current);
+      await state.walletReady;
       if (!current()) return;
       Object.assign(list, page);
       const {total, sum_income_centavos: income, sum_expense_centavos: expense} = list.data;

@@ -34,9 +34,9 @@ function status(text, pending = false, login = false) {
   message.parentElement.hidden = !text;
 }
 
-export async function enqueue(items, key = crypto.randomUUID()) {
+export async function enqueue(items, key = crypto.randomUUID(), transfer = false) {
   try {
-    await store("readwrite", entries => entries.put({items, key, time: Date.now()}));
+    await store("readwrite", entries => entries.put({items, key, transfer, time: Date.now()}));
   } catch {
     throw new Error("Couldn’t save on this device. Keep this page open and retry when connected.");
   }
@@ -45,10 +45,10 @@ export async function enqueue(items, key = crypto.randomUUID()) {
 }
 
 async function send(batch, token) {
-  const response = await fetch("/api/transactions", {
+  const response = await fetch(batch.transfer ? "/api/movements" : "/api/transactions", {
     method: "POST", redirect: "error", signal: AbortSignal.timeout(15000),
     headers: {"Content-Type": "application/json", "X-CSRF-Token": token, "Idempotency-Key": batch.key},
-    body: JSON.stringify({items: batch.items}),
+    body: JSON.stringify(batch.transfer ? batch.items[0] : {items: batch.items}),
   });
   if (!response.ok) return response.status;
   const data = await response.json();
@@ -91,7 +91,7 @@ async function drain() {
       synced += batch.items.length;
       count -= batch.items.length;
     }
-    if (count) status(waiting() + "Some entries were rejected. Check your device date and retry.", true);
+    if (count) status(waiting() + "Some entries were rejected. Check dates, restore any archived wallets and retry.", true);
     else status("Synced " + synced + (synced === 1 ? " transaction." : " transactions."));
   } catch {
     status(waiting() + "Connection interrupted. Will retry.", true);

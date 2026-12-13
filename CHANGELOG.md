@@ -1,0 +1,17 @@
+# Finance Tracker releases
+
+## 2.1.0 · Wallets and spending overview · 2026-12-13
+
+- Create wallets with opening balances, maintaining amounts and low-balance alerts. Keep savings and restricted funds separate from spendable money.
+- Record transfers, fees and balance corrections. Only transfer fees contribute to spending.
+- Review spendable funds and monthly expenses on Home. Select a wallet or category to open its transactions.
+- Enter wallet transactions and transfers offline. Peso fields add thousands separators automatically.
+
+### First use
+
+Existing transactions stay in history as unassigned. Create your own wallets under **Wallets → New wallet**. Enter each current balance once.
+When assigning existing entries that are already reflected in your balance, leave **Already counted in opening balance** checked.
+
+## 2.0.0 · Tracker rebuild · 2026-12-13
+
+Introduced the single-owner tracker with natural-language entry, monthly insights, CSV export, offline entry and PostgreSQL storage.

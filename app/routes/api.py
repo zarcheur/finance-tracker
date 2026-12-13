@@ -19,10 +19,12 @@ from ..models import SyncReceipt, Transaction as Tx
 from ..security import csrf_token
 from ..money import MAX_CENTAVOS, to_pesos
 from ..parser import parse_text
+from ..parser.wallet import recognize
 
 api = Blueprint("api", __name__, url_prefix="/api")
 EDITABLE = {"amount_centavos", "type", "category", "occurred_on", "description"}
-OPTIONAL = {"raw_text", "confidence"}
+WALLET = {"wallet_id", "included_in_opening"}
+OPTIONAL = {"raw_text", "confidence"} | WALLET
 KINDS = ("income", "expense")
 
 
@@ -117,9 +119,16 @@ def parse() -> Response:
     if isinstance(text, str) and len(text) > 500:
         return jsonify(items=[], issues=[dict(code="text_too_long", segment="",
                                               message="Use at most 500 characters.")])
-    result = asdict(parse_text(clean(text, "text", 500), today, default))
+    from .wallet import wallets, profiles
+    text = clean(text, "text", 500)
+    pick, move = recognize(text, today, default, wallets(), profiles())
+    if move:
+        return jsonify(items=[], issues=[], transfer=move)
+    result = asdict(parse_text(text, today, default))
     for item in result["items"]:
         item["occurred_on"] = item["occurred_on"].isoformat()
+        if wallet_id := pick(item["segment"]):
+            item["wallet_id"] = wallet_id
     return jsonify(result)
 
 
@@ -141,7 +150,9 @@ def create() -> tuple[Response, int]:
     items = body({"items"}).get("items")
     if not isinstance(items, list) or not 1 <= len(items) <= 10:
         raise Invalid("items", "Submit 1 to 10 transactions.")
-    rows = [Tx(**validated(item, f"items.{i}.")) for i, item in enumerate(items)]
+    from .wallet import assign
+    values = [validated(item, f"items.{i}.") for i, item in enumerate(items)]
+    rows = [Tx(**{k: v for k, v in item.items() if k not in WALLET}) for item in values]
     key = request.headers.get("Idempotency-Key")
     receipt = None
     if key is not None:
@@ -160,6 +171,9 @@ def create() -> tuple[Response, int]:
             return replay(existing_receipt, digest)
     db.session.add_all(rows)
     db.session.flush()
+    for row, item in zip(rows, values):
+        if item.keys() & WALLET:
+            assign(row, item.get("wallet_id"), item.get("included_in_opening", False))
     if receipt is not None:
         receipt.transaction_ids = [row.id for row in rows]
     result = [serialize(row) for row in rows]
@@ -183,11 +197,21 @@ def page_value(key: str, default: int, low: int, high: int) -> int:
 @api.get("/transactions")
 def transactions() -> Response:
     kind, category = request.args.get("type"), request.args.get("category")
-    check_kind(kind, None)
+    combined = request.args.get("include_moves") == "1"
+    only_moves = combined and kind in ("transfer", "adjustment")
+    if not only_moves:
+        check_kind(kind, None)
     check_kind(None, category)
     limit = page_value("limit", 50, 1, 200)
     offset = page_value("offset", 0, 0, 2_147_483_647)
     filters = []
+    link = models.WalletAssignment
+    wid = request.args.get("wallet")
+    if wid == "unassigned":
+        filters.append(~Tx.id.in_(select(link.transaction_id)))
+    elif wid:
+        wallet_id = page_value("wallet", 0, 1, 2147483647)
+        filters.append(Tx.id.in_(select(link.transaction_id).where(link.wallet_id == wallet_id)))
     if request.args.get("month") != "all":
         filters.append(Tx.occurred_on.between(*month_bounds(models.today())))
     if kind:
@@ -201,6 +225,9 @@ def transactions() -> Response:
     total, income, expense = db.session.execute(
         select(func.count(Tx.id), *sums).where(*filters)
     ).one()
+    if combined:
+        from .wallet import history
+        return history(filters, total, income, expense, limit, offset, serialize)
     query = select(Tx).where(*filters).order_by(Tx.occurred_on.desc(), Tx.id.desc())
     rows = db.session.scalars(query.limit(limit).offset(offset))
     return jsonify(items=[serialize(row) for row in rows], total=total, limit=limit, offset=offset,
@@ -213,16 +240,23 @@ def existing(row_id: int) -> Tx:
     row = db.session.scalar(select(Tx).where(Tx.id == row_id).with_for_update())
     if row is None:
         abort(404)
+    if db.session.scalar(select(models.Movement.id).where(models.Movement.fee_id == row_id)):
+        raise Invalid("fee", "Edit this fee through its transfer.")
     return row
 
 
 @api.patch("/transactions/<int:row_id>")
 def edit(row_id: int) -> Response:
     row = existing(row_id)
-    changes = body(EDITABLE)
+    from .wallet import assign
+    changes = body(EDITABLE | WALLET)
     current = serialize(row)
     values = validated({key: current[key] for key in EDITABLE} | changes)
-    for key in changes:
+    if changes.keys() & WALLET:
+        link = db.session.get(models.WalletAssignment, row.id)
+        assign(row, changes.get("wallet_id", link.wallet_id if link else None),
+               changes.get("included_in_opening", False))
+    for key in changes.keys() - WALLET:
         setattr(row, key, values[key])
     result = serialize(row)
     db.session.commit()

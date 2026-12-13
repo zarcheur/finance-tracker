@@ -1,11 +1,13 @@
 import {monthLabel, shortMonth, today} from "./format.js";
 import {transactions} from "./views/transactions.js";
-import {home} from "./views/home.js";
+import {refreshWallets} from "./views/wallets.js";
+import {home, refreshCharts} from "./views/home.js";
 import {insights} from "./views/insights.js";
 
 export const phone = matchMedia("(max-width: 820px)");
 
 const views = new Map([
+  ["#/wallets", ["Wallets", () => document.createDocumentFragment()]],
   ["#/home", ["Home", home]],
   ["#/transactions", ["Transactions", transactions]],
   ["#/insights", ["Insights", insights]],
@@ -27,9 +29,9 @@ export function route(state) {
   state.history = null;
   state.route = location.hash;
   const [title, render] = views.get(state.route);
+  document.querySelector(".top [data-add]").hidden = state.route === "#/home";
   document.title = title + " · Finance Tracker";
   document.querySelector(".title").textContent = title;
-  document.querySelector(".top [data-add]").hidden = state.route === "#/home";
   for (const link of document.querySelectorAll('nav a[href^="#/"]')) {
     const active = link.hash === state.route;
     link.classList.toggle("on", active);
@@ -40,6 +42,14 @@ export function route(state) {
   const view = document.querySelector("#view");
   view.classList.remove("anim-in");
   view.replaceChildren(render(state));
+  if (state.route === "#/wallets") {
+    const panel = document.createElement("section");
+    panel.id = "wallet-panel";
+    panel.className = "wallet-panel";
+    view.append(panel);
+  }
+  state.walletReady = refreshWallets(state);
+  if (state.route === "#/home") refreshCharts(state);
   updateMonth(state);
   void view.offsetWidth;
   view.classList.add("anim-in");

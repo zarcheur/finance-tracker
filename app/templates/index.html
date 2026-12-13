@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block page %}
-{% set routes = [('home', 'Home', 'home'), ('transactions', 'Transactions', 'list'), ('insights', 'Insights', 'chart')] %}
+{% set routes = [('home', 'Home', 'home'), ('wallets', 'Wallets', 'wallet'), ('transactions', 'Transactions', 'list'), ('insights', 'Insights', 'chart')] %}
 <div id="app">
   <nav id="nav" aria-label="Sidebar">
     <div class="brand">
@@ -11,15 +11,19 @@
     <a href="#/{{ route }}"><span class="nl" data-icon="{{ symbol }}">{{ label }}</span></a>
     {% endfor %}
     <div class="nav-div"></div>
-    <a href="/offline"><span class="nl" data-icon="pencil">Manual entry</span></a>
-    <button id="install" data-icon="download" hidden>Install app</button>
-    <button id="appearance" data-icon="palette" aria-haspopup="dialog">Appearance</button>
-    <a id="export" download><span class="nl" data-icon="download">Export this month (CSV)</span></a>
-    <a href="/api/export.csv" download><span class="nl" data-icon="download">Export everything (CSV)</span></a>
-    <form action="{{ url_for('pages.logout') }}" method="post">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button data-icon="logout">Log out</button>
-    </form>
+    <button id="more-toggle" type="button" data-icon="more" aria-label="More options"
+            title="More options" aria-controls="more-options" aria-expanded="false"></button>
+    <div id="more-options" hidden>
+      <a href="/offline"><span class="nl" data-icon="pencil">Manual entry</span></a>
+      <button id="install" data-icon="download" hidden>Install app</button>
+      <button id="appearance" data-icon="palette" aria-haspopup="dialog">Appearance</button>
+      <a id="export" download><span class="nl" data-icon="download">Export this month (CSV)</span></a>
+      <a href="/api/export.csv" download><span class="nl" data-icon="download">Export everything (CSV)</span></a>
+      <form action="{{ url_for('pages.logout') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button data-icon="logout">Log out</button>
+      </form>
+    </div>
   </nav>
   <div id="backdrop"></div>
   <main>
@@ -34,7 +38,7 @@
         <button id="next" aria-label="Next month" data-icon="chevron-right" disabled></button>
       </div>
       <button id="bt" aria-label="Toggle theme"></button>
-      <button class="pri" data-add data-icon="plus" hidden>Add</button>
+      <button class="pri" data-add data-icon="plus">Add</button>
     </header>
     <a class="entry-link" href="/offline" hidden>Offline · Add a transaction manually</a>
     {% include "_sync.html" %}
@@ -42,8 +46,8 @@
   </main>
   <nav id="bnav" aria-label="Bottom tabs">
     {% for route, label, symbol in routes %}
-    <a href="#/{{ route }}" data-icon="{{ symbol }}">{{ label }}</a>
-    {% if loop.first %}
+    <a href="#/{{ route }}" data-icon="{{ symbol }}">{{ "Txns" if route == "transactions" else label }}</a>
+    {% if loop.index == 2 %}
     <button class="pri" data-add data-icon="plus" aria-label="Add"></button>
     {% endif %}
     {% endfor %}
@@ -65,7 +69,6 @@
       <textarea class="q" id="sentence" rows="2" required></textarea>
       <button id="analyze" class="pri" disabled>Analyze</button>
     </div>
-    <div id="examples"></div>
   </form>
   <form id="preview" hidden>
     <div id="issues" role="status"></div>

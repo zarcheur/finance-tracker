@@ -1,4 +1,5 @@
-import {centavos, today} from "./format.js";
+import {cachedWallets} from "./wallet-data.js";
+import {centavos, formatPesoInput, today} from "./format.js";
 import {enqueue, setupSync} from "./queue.js";
 
 const form = document.querySelector("#quick-form");
@@ -7,6 +8,19 @@ const type = document.querySelector("#quick-type");
 const category = document.querySelector("#quick-category");
 const date = document.querySelector("#quick-date");
 const description = document.querySelector("#quick-description");
+const wallet = document.querySelector("#quick-wallet");
+const target = document.querySelector("#quick-target");
+const fee = document.querySelector("#quick-fee");
+formatPesoInput(amount);
+formatPesoInput(fee);
+const wallets = cachedWallets();
+wallet.add(new Option("Unassigned", ""));
+target.add(new Option("Choose wallet", ""));
+for (const w of wallets) {
+  wallet.add(new Option(w.name, w.id, w.default, w.default));
+  target.add(new Option(w.name, w.id));
+}
+type.querySelector("option[value=transfer]").disabled = wallets.length < 2;
 const feedback = document.querySelector("#quick-feedback");
 const button = form.querySelector("button");
 
@@ -21,6 +35,11 @@ function connection() {
 }
 
 function filter() {
+  const transfer = type.value === "transfer";
+  category.parentElement.hidden = category.disabled = transfer;
+  target.parentElement.hidden = fee.parentElement.hidden = !transfer;
+  target.required = wallet.required = transfer;
+  if (transfer) return;
   for (const option of category.options) {
     option.disabled = option.hidden = !["both", type.value].includes(option.dataset.kind);
   }
@@ -40,8 +59,20 @@ form.addEventListener("submit", async event => {
   button.disabled = true;
   form.inert = true;
   try {
-    await enqueue([{amount_centavos: cents, type: type.value, category: category.value,
-      occurred_on: date.value, description: description.value.trim()}]);
+    const common = {amount_centavos: cents, occurred_on: date.value, description: description.value.trim()};
+    if (type.value === "transfer") {
+      const charge = centavos(fee.value);
+      if (wallet.value === target.value || (!charge && fee.value && !/^0+([.]0{1,2})?$/.test(fee.value))) {
+        throw Error("Choose different wallets and a valid fee.");
+      }
+      if (wallets.some(w => [Number(wallet.value), Number(target.value)].includes(w.id) && date.value < w.opening_date)) {
+        throw Error("Check both opening dates.");
+      }
+      await enqueue([{...common, source_id: Number(wallet.value), target_id: Number(target.value),
+        fee_centavos: charge}], crypto.randomUUID(), true);
+    } else {
+      await enqueue([{...common, wallet_id: Number(wallet.value) || null, type: type.value, category: category.value}]);
+    }
     form.reset();
     date.value = date.max = today();
     filter();
