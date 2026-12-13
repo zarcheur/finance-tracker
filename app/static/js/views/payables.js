@@ -1,3 +1,4 @@
+import {icon} from "../icons.js";
 import {api} from "../api.js";
 import {amount, pesos, today} from "../format.js";
 import {action, field, input, currency, choice, dialog} from "../wallet-forms.js";
@@ -188,6 +189,14 @@ function history(state, p) {
   const modal = openModal(p.name + " · Payment history", body);
 }
 
+function compactAction(label, symbol, run, cls = "") {
+  const button = action("", run, cls);
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  button.append(el("span", "", label), symbol ? icon(symbol, 18) : el("span", "", "Pay"));
+  return button;
+}
+
 function card(state, p) {
   const panel = el("article", "obligation");
   panel.id = "payable-" + p.id;
@@ -219,9 +228,9 @@ function card(state, p) {
   const tools = el("div", "pay-actions");
   if (active(p)) {
     tools.append(action("Allocate", () => walletForm(state, p, {action:"allocate"})),
-      action("Record payment", () => walletForm(state, p, {action:"pay"}), "pri"));
+      compactAction("Record payment", null, () => walletForm(state, p, {action:"pay"}), "pri"));
     if (!p.has_next) {
-      if (p.allocations.length || p.payments.length) tools.append(action("Schedule", () => editSchedule(state, p)));
+      if (p.allocations.length || p.payments.length) tools.append(compactAction("Schedule", "calendar", () => editSchedule(state, p), "schedule"));
       else tools.append(action("Edit", () => terms(state, p)));
     }
     tools.append(action("Cancel", async () => {
@@ -233,7 +242,7 @@ function card(state, p) {
       } catch (err) { toast(err.message, {variant:"bad"}); }
     }));
   }
-  if (p.payments.length) tools.append(action("History", () => history(state, p)));
+  if (p.payments.length) tools.append(compactAction("History", "list", () => history(state, p), "history-action"));
   panel.append(tools);
   return panel;
 }
