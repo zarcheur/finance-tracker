@@ -113,12 +113,38 @@ from the same repository and select `v2`, Docker, Singapore, Free and
 private variables above plus `APP_ENV=production` and `TIMEZONE=Asia/Manila`.
 Use only one deployment method.
 
+### Wallets in the 2.1 review build
+
+1. Open **Wallets → New wallet**. Create your own accounts and enter each opening
+   balance as of the date you choose. The first liquid wallet becomes the default.
+   To switch, edit another liquid wallet and select **Use by default**.
+2. **Available cash** adds each liquid wallet’s positive balance above its
+   maintaining amount. Restricted funds (such as Beep) and savings have separate
+   totals. Total funds includes all active balances, including negative balances.
+   Archive excludes a wallet from totals and preserves its history. The eye
+   button masks the overview amounts only.
+3. Existing transactions begin unassigned. Use **Assign previous transactions**
+   to select up to 200 at a time. Leave **Already counted** checked if the opening
+   snapshot already includes those transactions. Entries before the opening
+   date never change the balance. Changes to the snapshot recalculate balances.
+4. Review a sentence like “spent 95 on lunch using GCash” or “Transfer 1000
+   from BDO to GCash with 10 fee”. Check the wallet or alias before saving.
+   Transfers move money internally. Only fees count as expenses. Edit a fee
+   through its transfer. The cash-flow CSV includes fees and omits internal
+   transfers, opening balances and adjustments.
+5. Use **Reconcile** to enter an actual balance and a reason. Filter Transactions
+   by wallet and Adjustment to see or reverse corrections. Insights shows current
+   funds and compares wallet payments with the previous month.
+
 ### Install and check offline sync
 
 Open the permanent HTTPS domain online and log in. Use Install app in Chrome
 or Edge when offered, or Share → Add to Home Screen in Safari on iPhone.
 Open the installed app online once before disconnecting. The service worker
-caches the empty entry form and public assets only.
+caches the empty entry form and public assets only. The wallet picker stores
+active names, IDs, opening dates and the default selection locally until logout.
+Manual entry supports expenses, income and transfers. It does not check balances.
+If a pending wallet was archived, restore it and retry sync.
 
 Try airplane mode, reopen the app and save a small test expense. Check the
 pending count, reconnect, and keep the app open or reopen it. If the session
@@ -156,7 +182,7 @@ tags fixed. Use the short name **2.1** for the wallet release series.
 | --- | --- |
 | `v2.0.0` | Original Render and Neon release of Finance Tracker v2 |
 | `v2.1.0-alpha.1` | Wallet models, maintaining balance calculations and removal of transaction suggestions |
-| `v2.1.0-alpha.2` | Example of the next development milestone |
+| `v2.1.0-beta.1` | Wallet management, transfers, adjustments and offline entry for review |
 | `v2.1.0` | Target for the completed wallet release |
 | `v2.1.1` | Example of a compatible bug fix |
 | `v2.2.0` | Example of a new compatible feature |

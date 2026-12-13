@@ -1,3 +1,5 @@
+import {picker, confirmBalances} from "./wallet-data.js";
+import {transferForm} from "./wallet-forms.js";
 import {enqueue} from "./queue.js";
 import {api} from "./api.js";
 import {centavos, pesos, today} from "./format.js";
@@ -110,6 +112,28 @@ export function card(item, index, state, update) {
   detail.classList.add("wide");
   box.append(amountField, type, field("Category", select, item.flags.category),
              field("Date", date, item.flags.date), detail);
+  if (state.wallets.length) {
+    const wallet = picker(state.wallets, item.wallet_id);
+    const label = field("Wallet", wallet, false);
+    label.classList.add("wide");
+    box.append(label);
+    wallet.onchange = () => {
+      item.wallet_id = Number(wallet.value) || null;
+      if (included) included.checked = item.included_in_opening = false;
+      update();
+    };
+    let included;
+    if (index === "edit") {
+      included = input("checkbox", "yes");
+      included.required = false;
+      included.checked = Boolean(item.included_in_opening);
+      included.onchange = () => { item.included_in_opening = included.checked; };
+      const check = document.createElement("label");
+      check.className = "wide wallet-check";
+      check.append(included, "Already counted in opening balance");
+      box.append(check);
+    }
+  }
   box.addEventListener("input", () => {
     item.amount_centavos = centavos(amount.value);
     item.category = select.value;
@@ -195,7 +219,12 @@ export function setupComposer(state, saved) {
     if (analyze.disabled) return;
     run(async () => {
       const result = await api("parse", "POST", {text: sentence.value, default_date: state.defaultDate});
+      await state.walletReady;
       reset();
+      if (result.transfer) {
+        transferForm(state, result.transfer, () => { sentence.value = ""; reset(); resize(); });
+        return;
+      }
       preview.hidden = false;
       state.items = result.items;
       state.notices = result.issues.map(issue => issue.message);
@@ -223,6 +252,7 @@ export function setupComposer(state, saved) {
     if (add.disabled) return;
     run(async () => {
       const items = state.items.map(({segment, flags, ...item}) => ({...item, raw_text: segment}));
+      if (!confirmBalances(state, items)) return;
       const key = crypto.randomUUID();
       const result = navigator.onLine ? await api("transactions", "POST", {items}, key) : null;
       if (!result) await enqueue(items, key);

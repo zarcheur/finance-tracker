@@ -8,8 +8,13 @@ import {setupComposer} from "./composer.js";
 import {openModal} from "./modal.js";
 import {refreshHome, saved} from "./views/home.js";
 
+import {refreshWallets} from "./views/wallets.js";
+import {cachedWallets} from "./wallet-data.js";
+
 const state = {
+  wallets: cachedWallets(),
   refresh(ids = []) {
+    state.walletReady = refreshWallets(state);
     if (state.route === "#/transactions") state.history.reload(ids);
     else if (state.route === "#/insights") refreshInsights(state);
     else refreshHome(state, ids);
@@ -20,6 +25,7 @@ const state = {
     option => [option.value, option.dataset])),
 };
 
+try { state.masked = localStorage.getItem("ft.masked") === "true"; } catch { /* Storage disabled. */ }
 setupComposer(state, items => saved(state, items, month => {
   state.month = month;
   if (state.route === "#/insights") location.hash = "#/home";
@@ -115,7 +121,7 @@ route(state);
 setupSync(() => state.refresh());
 try { localStorage.setItem("ft.entry", "enabled"); } catch { /* Storage disabled. */ }
 nav.querySelector("form").addEventListener("submit", () => {
-  try { localStorage.removeItem("ft.entry"); } catch { /* Storage disabled. */ }
+  try { localStorage.removeItem("ft.entry"); localStorage.removeItem("ft.wallets"); } catch { /* Storage disabled. */ }
 });
 
 const install = document.querySelector("#install");

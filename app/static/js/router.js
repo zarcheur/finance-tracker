@@ -1,11 +1,13 @@
 import {monthLabel, shortMonth, today} from "./format.js";
 import {transactions} from "./views/transactions.js";
+import {refreshWallets} from "./views/wallets.js";
 import {home} from "./views/home.js";
 import {insights} from "./views/insights.js";
 
 export const phone = matchMedia("(max-width: 820px)");
 
 const views = new Map([
+  ["#/wallets", ["Wallets", () => document.createDocumentFragment()]],
   ["#/home", ["Home", home]],
   ["#/transactions", ["Transactions", transactions]],
   ["#/insights", ["Insights", insights]],
@@ -40,6 +42,14 @@ export function route(state) {
   const view = document.querySelector("#view");
   view.classList.remove("anim-in");
   view.replaceChildren(render(state));
+  if (state.route !== "#/transactions") {
+    const panel = document.createElement("section");
+    panel.id = "wallet-panel";
+    panel.className = "wallet-panel";
+    if (state.route === "#/home") state.composer.before(panel);
+    else view.append(panel);
+  }
+  state.walletReady = refreshWallets(state);
   updateMonth(state);
   void view.offsetWidth;
   view.classList.add("anim-in");

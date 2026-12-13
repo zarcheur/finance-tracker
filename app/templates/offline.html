@@ -13,7 +13,17 @@
       <select class="q" id="quick-type">
         <option value="expense">Expense</option>
         <option value="income">Income</option>
+        <option value="transfer">Transfer</option>
       </select>
+    </label>
+    <label>Wallet
+      <select class="q" id="quick-wallet"></select>
+    </label>
+    <label hidden>To wallet
+      <select class="q" id="quick-target"></select>
+    </label>
+    <label hidden>Transfer fee (₱)
+      <input class="q" id="quick-fee" inputmode="decimal" placeholder="0.00">
     </label>
     <label>Category
       <select class="q" id="quick-category" required>
@@ -31,7 +41,7 @@
     <button class="pri" type="submit">Save transaction</button>
     <span role="status" id="quick-feedback"></span>
   </form>
-  <p class="muted">Pending entries stay in this browser until synced. Use a trusted device and keep its site data.</p>
+  <p class="muted">Wallet names are saved on this device. Balance warnings are unavailable here. Pending entries stay in this browser until synced. Use a trusted device and keep its site data.</p>
   <a href="/" id="return">Return to Finance Tracker</a>
 </main>
 <script type="module" src="/static/js/offline.js"></script>

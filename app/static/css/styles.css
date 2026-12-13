@@ -633,3 +633,58 @@ input::placeholder,textarea::placeholder{color:var(--mut);opacity:1}
 .sync-line{padding:12px;border-radius:var(--r-sm);background:var(--card2);color:var(--ink)}
 .sync-line button{min-height:44px;margin-inline-start:6px}
 .entry-link{display:inline-flex;align-items:center;min-height:44px}
+
+/* Wallet management and the Home wallet strip */
+.wallet-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;max-width:1080px;margin-inline:auto}
+.wallet-panel:empty{display:none}
+.insights+.wallet-panel{margin-top:28px}
+.wallet-panel :is(p,h2,h3),.wallet-form p{margin:0}
+.wallet-panel>button{justify-self:start}
+.wallet-line,.wallet-tools,.wallet-check{display:flex;gap:10px;align-items:center}
+.wallet-line{flex-wrap:wrap}
+.wallet-line :is(h2,strong){flex:1;min-width:0;overflow-wrap:anywhere}
+.wallet-header h2{font-size:1.35rem}
+.wallet-header a{font-weight:700;color:var(--acc);padding:8px}
+.wallet-panel button,.wallet-check{min-height:44px;justify-content:center}
+.wallet-totals{display:grid;grid-template-columns:1.25fr repeat(4,minmax(0,1fr));gap:12px;padding-block:14px;
+  border-block:1px solid var(--line);align-items:center}
+.wallet-totals small,.wallet-tile small{font-size:.84rem}
+.wallet-totals b{display:block;overflow-wrap:anywhere;font-size:1.03rem;font-variant-numeric:tabular-nums}
+.wallet-totals>div:first-child b{font-size:1.42rem;color:var(--acc)}
+.wallet-grid,.wallet-rail{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+.wallet-rail{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:min(90%,292px);scroll-snap-type:x mandatory;
+  overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent;padding-bottom:8px}
+.wallet-tile{scroll-snap-align:start;display:flex;flex-direction:column;min-width:0;gap:4px;overflow-wrap:anywhere;
+  padding:16px;border:1px solid var(--line);border-radius:var(--r-lg);
+  background:linear-gradient(125deg,color-mix(in srgb,var(--tone) 10%,var(--card)),var(--card) 75%)}
+.wallet-icon{background:color-mix(in srgb,var(--tone) 16%,var(--card));padding:7px;border-radius:var(--r-md);font-size:1.2rem}
+.wallet-tag{color:var(--acc);font-weight:700}
+.wallet-amount{font-size:1.55rem;font-family:var(--font-head);margin-top:5px}
+.wallet-tools{padding-top:10px;margin-top:auto;gap:5px;flex-wrap:wrap}
+.wallet-tools+.wallet-tools{margin-top:0;padding-top:0}
+.wallet-tools button{padding:5px 7px;flex:1;font-size:.85rem;background:var(--card)}
+.wallet-tools+.wallet-tools button{background:transparent;color:var(--acc);border-color:transparent}
+.wallet-tools button:hover{background:var(--hover)}
+.wallet-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
+.wallet-form .field{display:flex;flex-direction:column;justify-content:flex-end}
+.wallet-check{justify-content:flex-start;font-size:.95rem;overflow-wrap:anywhere}
+.wallet-check input{width:20px;height:20px;flex:none;accent-color:var(--acc)}
+.wallet-form [role=alert]:empty{display:none}
+.assignment-list{max-height:35vh;overflow:auto;border-block:1px solid var(--line)}
+.assignment-list label{padding-block:6px}
+.wallet-insight{display:grid;align-items:center;grid-template-columns:1fr 1fr 1fr 1.5fr 1fr;gap:10px;overflow-wrap:anywhere}
+.wallet-meter{height:8px;border-radius:var(--r-lg);background:linear-gradient(to right,var(--tone) var(--share),var(--line) var(--share))}
+@media(max-width:820px){
+  .wallet-totals{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .wallet-totals>div:first-child{grid-column:span 2}
+  .wallet-totals b{font-size:.9rem}
+  .wallet-totals small{font-size:.76rem}
+  .wallet-insight{grid-template-columns:1fr 1fr;gap:6px}
+  .wallet-insight strong{grid-column:1/-1}
+  .wallet-rail{grid-auto-columns:min(94%,300px)}
+  #modal .modal-card:has(.wallet-form){padding:16px;min-width:0}
+  .wallet-form{gap:10px}
+  .wallet-form .field{font-size:.8rem}
+  .wallet-form .field>:is(input,select){padding-inline:6px}
+  #bnav a{font-size:11px}
+}

@@ -1,3 +1,5 @@
+import {walletName} from "../wallet-data.js";
+import {amount} from "../format.js";
 import {api} from "../api.js";
 import {badge, edit, el, rowFocus} from "../transaction-ui.js";
 import {dayLabel, longDate, money, monthLabel, monthName, percent, shiftMonth, signed, today} from "../format.js";
@@ -13,7 +15,7 @@ function stats(data) {
   const strip = el("div", "stat-strip");
   strip.tabIndex = 0;
   for (const [label, value, tone] of [
-    ["Balance (all time)", data.balance_centavos, ""],
+    ["Net (all time)", data.balance_centavos, ""],
     ["Income", data.income_centavos, "ok"],
     ["Expenses", -data.expense_centavos, "bad"],
     ["Net", data.net_centavos, data.net_centavos < 0 ? "bad" : "ok"],
@@ -106,14 +108,17 @@ function recent(state, items, ids) {
   head.append(el("h3", "", "Recent"), link("See all", "transactions"));
   section.append(head);
   for (const item of items) {
-    const category = state.categories.get(item.category);
+    const move = !!item.source_id;
+    const category = state.categories.get(item.category) ?? {label: item.type, emoji: item.target_id ? "⇄" : "≋"};
     const line = el("button", "hc-fix tx-row");
     line.dataset.id = item.id;
     if (ids.includes(item.id)) line.classList.add("flash");
     const detail = el("span", "details");
     detail.append(el("span", "description", item.description),
-      el("small", "", dayLabel(item.occurred_on) + " · " + category.label));
-    line.append(badge(item.category, category.emoji), detail,
+      el("small", "", dayLabel(item.occurred_on) + " · " + category.label +
+        (move || item.wallet_id ? " · " + walletName(state, item.source_id ?? item.wallet_id) : "")));
+    line.append(badge(item.category ?? "general", category.emoji), detail,
+      move ? el("b", "amount", item.target_id ? amount(item.amount_centavos) : signed(item.amount_centavos)) :
       el("b", "amount " + (item.type === "income" ? "ok" : "bad"), money(item)));
     line.addEventListener("click", () => edit(state, item));
     section.append(line);
@@ -141,13 +146,14 @@ export async function refreshHome(state, ids = []) {
   if (target.dataset.month !== month) target.replaceChildren(el("div", "skel"));
   try {
     const [data, {items}] = await Promise.all([
-      api("summary?month=" + month), api("transactions?month=all&limit=6"),
+      api("summary?month=" + month), api("transactions?month=all&limit=6&include_moves=1"),
     ]);
     let days = data.daily.slice(-14);
     if (items.length && days.length < 14 && month !== "0001-01") {
       const previous = await api("summary?month=" + shiftMonth(month, -1));
       days = previous.daily.concat(days).slice(-14);
     }
+    await state.walletReady;
     if (request !== state.request) return;
     target.dataset.month = month;
     const restore = rowFocus(target);

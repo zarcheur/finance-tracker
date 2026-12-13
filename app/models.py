@@ -102,3 +102,33 @@ class WalletAssignment(db.Model):
     wallet_id: Mapped[int] = mapped_column(db.ForeignKey("wallets.id"), index=True)
     # Historical rows already included in the opening snapshot remain visible.
     included_in_opening: Mapped[bool] = mapped_column(default=False)
+
+
+class WalletProfile(db.Model):
+    """Add preferences without altering existing wallet or transaction tables."""
+    __tablename__ = "wallet_profiles"
+    wallet_id: Mapped[int] = mapped_column(db.ForeignKey("wallets.id"), primary_key=True)
+    aliases: Mapped[list[str]] = mapped_column(db.JSON, default=list)
+    restricted: Mapped[bool] = mapped_column(default=False)
+    # A unique nullable slot allows one default across all wallets.
+    default_slot: Mapped[int | None] = mapped_column(unique=True)
+
+
+class Movement(db.Model):
+    """One atomic transfer or a signed correction (no target)."""
+    __tablename__ = "wallet_movements"
+    __table_args__ = (
+        CheckConstraint("target_id IS NULL OR (target_id <> source_id AND amount_centavos > 0)"),
+        CheckConstraint("amount_centavos <> 0"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source_id: Mapped[int] = mapped_column(db.ForeignKey("wallets.id"), index=True)
+    target_id: Mapped[int | None] = mapped_column(db.ForeignKey("wallets.id"), index=True)
+    amount_centavos: Mapped[int] = mapped_column(db.BigInteger)
+    fee_id: Mapped[int | None] = mapped_column(db.ForeignKey("transactions.id"), unique=True)
+    occurred_on: Mapped[date] = mapped_column(index=True)
+    description: Mapped[str] = mapped_column(db.String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    request_key: Mapped[str | None] = mapped_column(db.String(36), unique=True)
+    digest: Mapped[str | None] = mapped_column(db.String(64))

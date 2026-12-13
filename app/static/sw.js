@@ -1,10 +1,10 @@
 // Only the empty entry form and its public assets belong in offline storage.
-const cacheName = "finance-entry-v1";
+const cacheName = "finance-entry-v2";
 const assets = [
   "/offline", "/static/css/styles.css", "/static/css/fonts.css", "/static/css/themes.css",
   "/static/fonts/fraunces.woff2", "/static/fonts/nunito-sans.woff2",
   "/static/js/theme-boot.js", "/static/js/appearance.js", "/static/js/icons.js",
-  "/static/js/modal.js", "/static/js/format.js", "/static/js/queue.js", "/static/js/offline.js",
+  "/static/js/modal.js", "/static/js/format.js", "/static/js/queue.js", "/static/js/offline.js", "/static/js/wallet-data.js",
   "/static/site.webmanifest", "/static/favicon.ico", "/static/apple-touch-icon.png",
   "/static/android-chrome-192x192.png", "/static/android-chrome-512x512.png",
 ];
