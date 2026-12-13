@@ -1,8 +1,19 @@
-# Finance Tracker v2
+# Finance Tracker 2.1.0
 
 A single-owner tracker for Philippine pesos. Review natural-language entries,
 filter transactions, explore monthly insights and add transactions offline.
 The production app uses PostgreSQL. Demo records are never seeded on launch.
+
+## Repository guide
+
+| Branch | Purpose |
+| --- | --- |
+| [`v2`](https://github.com/zarcheur/finance-tracker/tree/v2) | Production. Render deploys this branch. |
+| [`development`](https://github.com/zarcheur/finance-tracker/tree/development) | Upcoming changes for testing and review. |
+| [`master`](https://github.com/zarcheur/finance-tracker/tree/master) | Original tracker, preserved for reference. |
+
+See [release notes](CHANGELOG.md) for changes by version. For first-time setup,
+open **Wallets → New wallet** and follow the [wallet guide](#wallet-setup).
 
 ## Run locally
 
@@ -113,7 +124,7 @@ from the same repository and select `v2`, Docker, Singapore, Free and
 private variables above plus `APP_ENV=production` and `TIMEZONE=Asia/Manila`.
 Use only one deployment method.
 
-### Wallets in the 2.1 review build
+### Wallet setup
 
 1. Open **Wallets → New wallet**. Create your own accounts and enter each opening
    balance as of the date you choose. The first liquid wallet becomes the default.
@@ -181,15 +192,9 @@ Use annotated Git tags in the form `vMAJOR.MINOR.PATCH`. Keep building on
 `development`. Tag each approved stable release on `v2` and keep published
 tags fixed. Use the short name **2.1** for the wallet release series.
 
-| Tag | Meaning |
-| --- | --- |
-| `v2.0.0` | Original Render and Neon release of Finance Tracker v2 |
-| `v2.1.0-alpha.1` | Wallet models, maintaining balance calculations and removal of transaction suggestions |
-| `v2.1.0-beta.1` | Wallet management, transfers, adjustments and offline entry for review |
-| `v2.1.0` | Target for the completed wallet release |
-| `v2.1.1` | Example of a compatible bug fix |
-| `v2.2.0` | Example of a new compatible feature |
-| `v3.0.0` | Example of a breaking change |
+Use patch versions for fixes, minor versions for compatible features and major
+versions for breaking changes. Name releases **Finance Tracker X.Y.Z** and tag
+them `vX.Y.Z`. A tag with an alpha or beta suffix identifies a test build.
 
 Preserve `master` for the original tracker. Test changes on a separate branch
 and merge reviewed releases into `v2`. If automatic deploys are enabled, each
