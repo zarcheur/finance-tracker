@@ -76,10 +76,8 @@ document.addEventListener("keydown", event => {
 document.querySelector("#appearance").addEventListener("click", openAppearanceDialog);
 for (const button of document.querySelectorAll("[data-add]")) {
   button.addEventListener("click", () => {
-    if (state.route !== "#/home") {
-      state.composer.hidden = false;
-      openModal("Add a transaction", state.composer);
-    }
+    state.composer.hidden = false;
+    openModal("Add a transaction", state.composer);
     state.composer.querySelector("textarea").focus();
   });
 }

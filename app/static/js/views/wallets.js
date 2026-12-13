@@ -14,7 +14,7 @@ function history(state, w) {
   location.hash = "#/transactions";
 }
 
-function tile(state, w, compact) {
+function tile(state, w) {
   const card = el("article", "wallet-tile");
   card.style.setProperty("--tone", "var(--c-" + w.color + ")");
   const head = el("div", "wallet-line");
@@ -27,7 +27,7 @@ function tile(state, w, compact) {
   if (status) card.append(el("small", "bad", status));
   if (w.classification === "liquid") card.append(el("small", "muted", show(state, w.available) + " available"));
   else card.append(el("small", "muted", "Excluded from available cash"));
-  if (!compact && w.maintaining_centavos) card.append(el("small", "muted", "Maintaining " + show(state, w.maintaining_centavos)));
+  if (w.maintaining_centavos) card.append(el("small", "muted", "Maintaining " + show(state, w.maintaining_centavos)));
   const actions = el("div", "wallet-tools");
   actions.append(action("Income", () => quickEntry(state, w, "income")),
     action("Expense", () => quickEntry(state, w, "expense")));
@@ -35,12 +35,10 @@ function tile(state, w, compact) {
     actions.append(action("Transfer", () => transferForm(state, {source_id: w.id})));
   }
   card.append(actions);
-  if (!compact) {
-    const more = el("div", "wallet-tools");
-    more.append(action("History", () => history(state, w)), action("Reconcile", () => reconcile(state, w)),
-      action("Edit", () => walletForm(state, w)));
-    card.append(more);
-  }
+  const more = el("div", "wallet-tools");
+  more.append(action("History", () => history(state, w)), action("Reconcile", () => reconcile(state, w)),
+    action("Edit", () => walletForm(state, w)));
+  card.append(more);
   return card;
 }
 
@@ -57,7 +55,7 @@ function totals(state, data) {
 
 function insights(state, data) {
   const section = el("section", "wallet-panel");
-  section.append(el("h2", "", "Wallet insights"), totals(state, data),
+  section.append(el("h2", "", "Wallet insights"),
     el("p", "muted", "Current balances · Payments in " + monthLabel(state.month) + " compared with the previous month"));
   const sum = data.items.reduce((v, w) => v + (w.archived ? 0 : Math.max(0, w.current)), 0);
   for (const w of data.items) {
@@ -79,14 +77,9 @@ function insights(state, data) {
 
 function render(state, root, data) {
   const active = data.items.filter(w => !w.archived);
-  const compact = state.route === "#/home";
   root.replaceChildren();
-  if (state.route === "#/insights") {
-    if (data.items.length) root.append(insights(state, data));
-    return;
-  }
   const bar = el("div", "wallet-line wallet-header");
-  bar.append(el("h2", "", compact ? "Wallets" : "Current balances"));
+  bar.append(el("h2", "", "Current balances"));
   const eye = action("", () => {
     state.masked = !state.masked;
     try { localStorage.setItem("ft.masked", String(state.masked)); } catch { /* Session only. */ }
@@ -96,22 +89,17 @@ function render(state, root, data) {
   eye.title = state.masked ? "Show balances" : "Hide balances";
   eye.setAttribute("aria-label", eye.title);
   if (active.length) bar.append(eye);
-  if (compact && data.items.length) {
-    const manage = el("a", "more", "Manage");
-    manage.href = "#/wallets";
-    bar.append(manage);
-  } else bar.append(action("New wallet", () => walletForm(state), "pri"));
+  bar.append(action("New wallet", () => walletForm(state), "pri"));
   root.append(bar);
   if (active.length) {
-    const cards = el("div", compact ? "wallet-rail" : "wallet-grid");
-    if (compact) cards.tabIndex = 0;
-    for (const w of active) cards.append(tile(state, w, compact));
+    const cards = el("div", "wallet-grid");
+    for (const w of active) cards.append(tile(state, w));
     root.append(totals(state, data), cards);
   } else root.append(el("p", "muted", "Set up your own wallets to track available cash, savings and restricted funds."));
-  if (compact) return;
   if (data.unassigned && active.length) {
     root.append(action("Assign previous transactions (" + data.unassigned + ")", () => assignHistory(state)));
   }
+  if (data.items.length) root.append(insights(state, data));
   const archived = data.items.filter(w => w.archived);
   if (archived.length) root.append(el("h3", "", "Archived · excluded from totals"));
   for (const w of archived) {

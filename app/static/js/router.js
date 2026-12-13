@@ -31,7 +31,6 @@ export function route(state) {
   const [title, render] = views.get(state.route);
   document.title = title + " · Finance Tracker";
   document.querySelector(".title").textContent = title;
-  document.querySelector(".top [data-add]").hidden = state.route === "#/home";
   for (const link of document.querySelectorAll('nav a[href^="#/"]')) {
     const active = link.hash === state.route;
     link.classList.toggle("on", active);
@@ -42,12 +41,11 @@ export function route(state) {
   const view = document.querySelector("#view");
   view.classList.remove("anim-in");
   view.replaceChildren(render(state));
-  if (state.route !== "#/transactions") {
+  if (state.route === "#/wallets") {
     const panel = document.createElement("section");
     panel.id = "wallet-panel";
     panel.className = "wallet-panel";
-    if (state.route === "#/home") state.composer.before(panel);
-    else view.append(panel);
+    view.append(panel);
   }
   state.walletReady = refreshWallets(state);
   updateMonth(state);

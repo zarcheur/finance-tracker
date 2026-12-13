@@ -59,7 +59,7 @@ curl -i -X POST http://127.0.0.1:5000/login
 ## Test the composer
 
 Run `python -m pytest -q` for the parser and API tests. For a browser check,
-use a development database and sign in. Type “bought coffee 95 and paid 20
+use a development database and sign in. Select Add (+ on mobile). Type “bought coffee 95 and paid 20
 for jeep” and press Enter. Review the two cards, edit an amount and add both.
 Check recent transactions, then press Undo within six seconds. Both rows
 should disappear. Save another entry, open its row, delete it and use Undo to restore it.
@@ -133,7 +133,7 @@ Use only one deployment method.
    through its transfer. The cash-flow CSV includes fees and omits internal
    transfers, opening balances and adjustments.
 5. Use **Reconcile** to enter an actual balance and a reason. Filter Transactions
-   by wallet and Adjustment to see or reverse corrections. Insights shows current
+   by wallet and Adjustment to see or reverse corrections. Wallet insights shows current
    funds and compares wallet payments with the previous month.
 
 ### Install and check offline sync
