@@ -1,7 +1,7 @@
 import {monthLabel, shortMonth, today} from "./format.js";
 import {transactions} from "./views/transactions.js";
 import {refreshWallets} from "./views/wallets.js";
-import {home} from "./views/home.js";
+import {home, refreshCharts} from "./views/home.js";
 import {insights} from "./views/insights.js";
 
 export const phone = matchMedia("(max-width: 820px)");
@@ -18,8 +18,7 @@ export function updateMonth(state) {
   month.dateTime = state.month;
   month.title = monthLabel(state.month);
   month.textContent = phone.matches ? shortMonth(state.month) : month.title;
-  const exportMonth = state.route === "#/home" ? today().slice(0, 7) : state.month;
-  document.querySelector("#export").href = "/api/export.csv?month=" + exportMonth;
+  document.querySelector("#export").href = "/api/export.csv?month=" + state.month;
   document.querySelector("#next").disabled = state.month >= today().slice(0, 7);
   document.querySelector("#prev").disabled = state.month === "0001-01";
 }
@@ -31,7 +30,6 @@ export function route(state) {
   state.route = location.hash;
   const [title, render] = views.get(state.route);
   document.querySelector(".top [data-add]").hidden = state.route === "#/home";
-  document.querySelector(".month-picker").hidden = state.route === "#/home";
   document.title = title + " · Finance Tracker";
   document.querySelector(".title").textContent = title;
   for (const link of document.querySelectorAll('nav a[href^="#/"]')) {
@@ -51,6 +49,7 @@ export function route(state) {
     view.append(panel);
   }
   state.walletReady = refreshWallets(state);
+  if (state.route === "#/home") refreshCharts(state);
   updateMonth(state);
   void view.offsetWidth;
   view.classList.add("anim-in");

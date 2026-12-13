@@ -126,6 +126,7 @@ export async function refreshWallets(state) {
     } catch { /* Storage disabled. */ }
     state.history?.updateWallets?.();
     if (root) render(state, root, data);
+    return data;
   } catch (error) {
     if (revision === state.walletRevision && root) root.replaceChildren(
       el("p", "muted", error.message), action("Retry wallets", () => refreshWallets(state)));

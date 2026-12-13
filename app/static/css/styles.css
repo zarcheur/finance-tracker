@@ -691,3 +691,24 @@ nav#nav #more-toggle{width:44px;justify-content:center}
 nav#nav #more-toggle[aria-expanded=true]{background:var(--acc-soft);color:var(--acc)}
 #more-options{display:grid;gap:4px}
 #hc:has(>#composer){max-width:860px;margin-top:clamp(12px,6vh,72px)}
+
+/* Home breakdowns */
+.home-charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.home-pie{min-width:0;text-align:center;border:1px solid var(--line);border-radius:var(--r-md);
+  background:var(--card);padding:20px 14px;overflow-wrap:anywhere}
+.home-pie .eyebrow{color:var(--mut)}
+.home-pie h3{font-size:1.25rem;margin:4px 0}
+.pie-body{display:grid;justify-items:center;gap:8px}
+.pie-total{font-size:1.45rem;font-variant-numeric:tabular-nums;color:var(--ink)}
+.pie-body svg{width:min(100%,204px);display:block;overflow:visible}
+.pie-body svg>*{fill:var(--slice);cursor:pointer;stroke:var(--card);stroke-width:2;pointer-events:all}
+.pie-body svg>.dim{opacity:.44}
+.pie-detail{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:2px 8px;
+  min-height:36px;font-size:.94rem;font-variant-numeric:tabular-nums}
+.pie-detail span{white-space:nowrap}
+.pie-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:0 4px;border-top:1px solid var(--line);
+  padding-top:8px;width:100%}
+.pie-legend button{border:none;padding:6px 8px;min-height:36px;font-size:.84rem;min-width:0;overflow-wrap:anywhere}
+.pie-legend button::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--slice);flex:none}
+.pie-legend .highlight{background:var(--card2);box-shadow:inset 0 0 0 1px var(--slice)}
+@media(max-width:680px){.home-charts{grid-template-columns:minmax(0,1fr)}}

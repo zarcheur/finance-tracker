@@ -6,7 +6,7 @@ import {icon} from "./icons.js";
 import {phone, route, updateMonth} from "./router.js";
 import {setupComposer} from "./composer.js";
 import {openModal} from "./modal.js";
-import {saved} from "./views/home.js";
+import {saved, refreshCharts} from "./views/home.js";
 
 import {refreshWallets} from "./views/wallets.js";
 import {cachedWallets} from "./wallet-data.js";
@@ -15,7 +15,8 @@ const state = {
   wallets: cachedWallets(),
   refresh(ids = []) {
     state.walletReady = refreshWallets(state);
-    if (state.route === "#/transactions") state.history.reload(ids);
+    if (state.route === "#/home") refreshCharts(state);
+    else if (state.route === "#/transactions") state.history.reload(ids);
     else if (state.route === "#/insights") refreshInsights(state);
   },
   month: today().slice(0, 7), request: 0, items: [], notices: [], busy: false,

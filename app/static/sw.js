@@ -1,5 +1,5 @@
 // Only the empty entry form and its public assets belong in offline storage.
-const cacheName = "finance-entry-v4";
+const cacheName = "finance-entry-v5";
 const assets = [
   "/offline", "/static/css/styles.css", "/static/css/fonts.css", "/static/css/themes.css",
   "/static/fonts/fraunces.woff2", "/static/fonts/nunito-sans.woff2",
