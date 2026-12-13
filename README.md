@@ -153,7 +153,11 @@ Use only one deployment method.
 ### Payables · 2.2 review build
 
 1. Open **Payables → New payable**. Enter the bill or outstanding loan principal,
-   due date, payee and category. Choose a one-time, weekly or monthly schedule.
+   due date, payee and category. Choose **One time**, **Monthly** or **Weekly**. For repeats,
+   select **No end date** or **End on a date**. A due date on that date is
+   included. Set the amount per occurrence, not the total for the entire series.
+   On the latest open occurrence use **Edit**, or **Schedule** after funding
+   or partial payment, to change the repeat settings.
 2. Use **Allocate** to set a wallet’s reserved total. Repeat for another liquid
    wallet, or enter zero to release a hold. Reservations reduce spendable funds
    in that wallet only. They do not create an expense or move money.
@@ -175,6 +179,11 @@ or “Add payable Internet 1500 due 2027-01-15”. Check the wallet, date and
 amount in the draft before saving. For repeated names the earliest open
 occurrence is suggested. Payables require a connection. Offline manual entries
 cannot check balances and do not settle payables.
+
+Only developers who ran the first 2.2 preview against a persistent database
+without the end-date column need this one-time migration after backup.
+Run `ALTER TABLE payables ADD COLUMN end_on DATE;` before starting the new build.
+A fresh database or an upgrade from 2.1 creates the complete table on startup.
 
 ### Install and check offline sync
 

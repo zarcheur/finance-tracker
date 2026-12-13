@@ -146,6 +146,7 @@ class Payable(db.Model):
     amount_centavos: Mapped[int]
     due: Mapped[date] = mapped_column(index=True)
     frequency: Mapped[str] = mapped_column(db.String(12), default="once")
+    end_on: Mapped[date | None]
     anchor: Mapped[int]
     previous_id: Mapped[int | None] = mapped_column(db.ForeignKey("payables.id"), unique=True)
     cancelled: Mapped[bool] = mapped_column(default=False)

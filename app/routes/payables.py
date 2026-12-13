@@ -47,14 +47,30 @@ def remaining(p):
     return p.amount_centavos - sum(x.amount_centavos for x in related(Payment, p.id) if not x.reversed_at)
 
 
+def schedule(p, data):
+    frequency = data.get("frequency", "once")
+    if frequency not in ("once", "weekly", "monthly"):
+        raise Invalid("frequency", "Choose a valid frequency.")
+    if frequency != "once" and p.due < models.today() - timedelta(days=365):
+        raise Invalid("due", "Start recurring payments within the past year.")
+    end = data.get("end_on")
+    if end is not None:
+        end = iso_day(end, "end_on")
+        if frequency == "once" or end < p.due:
+            raise Invalid("end_on", "Choose an end date on or after the first recurring due date.")
+    if p.frequency != frequency:
+        p.anchor = p.due.day
+    p.frequency = frequency
+    p.end_on = end
+
+
 def configure(p, data):
     p.name = clean(data.get("name"), "name", 80)
     for key, limit in (("payee", 100), ("notes", 500)):
         value = data.get(key, "")
         setattr(p, key, clean(value, key, limit) if value != "" else "")
     p.kind = data.get("kind", "bill")
-    p.frequency = data.get("frequency", "once")
-    if p.kind not in ("bill", "loan") or p.frequency not in ("once", "weekly", "monthly"):
+    if p.kind not in ("bill", "loan"):
         raise Invalid("kind", "Choose a valid obligation and frequency.")
     p.category = data.get("category", "bills")
     if not p.category:
@@ -62,17 +78,16 @@ def configure(p, data):
     check_kind("expense", p.category)
     p.amount_centavos = cents(data.get("amount_centavos"), "amount", 1)
     day = iso_day(data.get("due"), "due")
-    if p.frequency != "once" and day < models.today() - timedelta(days=365):
-        raise Invalid("due", "Start recurring payments within the past year.")
     if p.due != day:
         p.anchor = day.day
     p.due = day
+    schedule(p, data)
 
 
 @api.post("/payables")
 def create_payable():
     p = Payable()
-    configure(p, body(FIELDS))
+    configure(p, body(FIELDS | {"end_on"}))
     db.session.add(p)
     db.session.commit()
     return jsonify(id=p.id), 201
@@ -80,13 +95,18 @@ def create_payable():
 
 @api.patch("/payables/<int:pid>")
 def edit_payable(pid):
-    data = body(FIELDS | {"version"})
+    data = body(FIELDS | {"version", "end_on"})
     p = record(pid, data)
-    if related(Payment, pid) or related(Allocation, pid):
-        raise Invalid("payable", "Release allocations before editing. Paid entries keep their original terms.")
     if db.session.scalar(select(Payable.id).where(Payable.previous_id == pid)):
         raise Invalid("payable", "Edit the latest occurrence instead.")
-    configure(p, data)
+    if "frequency" in data and data.keys() <= {"version", "frequency", "end_on"}:
+        if not remaining(p):
+            raise Invalid("payable", "Choose an outstanding payable.")
+        schedule(p, data)
+    else:
+        if related(Payment, pid) or related(Allocation, pid):
+            raise Invalid("payable", "Only the repeat schedule can change after funding or payment.")
+        configure(p, data)
     db.session.commit()
     return jsonify(id=pid)
 
@@ -105,9 +125,9 @@ def advance(p, settled=False):
     """Generate once on settlement or due date, preserving e.g. Jan 31 → Feb 28 → Mar 31."""
     while p.frequency != "once" and (p.due <= models.today() or settled):
         day = next_due(p)
-        if not day:
+        if not day or (p.end_on and day > p.end_on):
             return
-        child = Payable(previous_id=p.id, due=day, anchor=p.anchor,
+        child = Payable(previous_id=p.id, due=day, anchor=p.anchor, end_on=p.end_on,
                         **{key: getattr(p, key) for key in FIELDS - {"due"}})
         p.frequency = "once"
         db.session.add(child)
@@ -128,6 +148,7 @@ def refresh_payables():
         if p.previous_id in entries:
             entries[p.previous_id]["has_next"] = True
         entries[p.id] = dict(id=p.id, version=p.version, cancelled=p.cancelled,
+                             end_on=p.end_on.isoformat() if p.end_on else None,
                              due=p.due.isoformat(), days=(p.due - models.today()).days,
                              remaining=p.amount_centavos, allocations=[], payments=[],
                              **{key: getattr(p, key) for key in FIELDS - {"due"}})

@@ -6,7 +6,7 @@ import {el} from "../transaction-ui.js";
 import {openModal} from "../modal.js";
 import {toast} from "../toast.js";
 
-const cycles = {once: "One time", weekly: "Weekly", monthly: "Monthly"};
+const cycles = {once: "One time", monthly: "Monthly", weekly: "Weekly"};
 const held = p => p.allocations.reduce((total, a) => total + a.amount, 0);
 const portion = (p, id) => p.allocations.find(a => a.wallet_id === id)?.amount ?? 0;
 const active = p => !p.cancelled && p.remaining > 0;
@@ -24,6 +24,36 @@ function urgency(p) {
   return p.days <= 7 ? "Due in " + p.days + " days" : "";
 }
 
+function repeatFields(form, p, date) {
+  const cycle = choice(form, "Repeat", cycles, p.frequency ?? "once");
+  const limit = choice(form, "Ends", {never: "No end date", date: "End on a date"}, p.end_on ? "date" : "never");
+  const end = input(form, "End date", p.end_on ?? "", "date");
+  end.removeAttribute("max");
+  const hint = el("small", "wide muted", "Includes payments due on the end date. Each repeat uses the same amount.");
+  form.append(hint);
+  function update() {
+    limit.parentElement.hidden = limit.disabled = cycle.value === "once";
+    end.parentElement.hidden = end.disabled = limit.disabled || limit.value === "never";
+    end.min = date?.value ?? p.due;
+    hint.hidden = end.disabled;
+  }
+  cycle.onchange = limit.onchange = update;
+  date?.addEventListener("input", update);
+  update();
+  return () => ({frequency: cycle.value, end_on: end.disabled ? null : end.value});
+}
+
+function editSchedule(state, p) {
+  const form = el("form", "wallet-form");
+  form.append(el("strong", "wide", p.name + " · Due " + dueDate(p.due)),
+    el("small", "wide muted", "Choose One time to stop future repeats and keep this payable."));
+  const schedule = repeatFields(form, p);
+  dialog(state, form, "Repeat schedule", "Save schedule", async () => {
+    await api(path(p), "PATCH", {version: p.version, ...schedule()});
+    toast("Schedule updated");
+  });
+}
+
 function terms(state, p = {}, done) {
   const form = el("form", "wallet-form");
   const name = input(form, "Payable name", p.name ?? "", "text", true);
@@ -38,7 +68,7 @@ function terms(state, p = {}, done) {
   const categories = Object.fromEntries([...state.categories].filter(([, c]) => c.kind !== "income")
     .map(([key, c]) => [key, c.emoji + " " + c.label]));
   const category = choice(form, "Category", categories, p.category ?? "bills");
-  const cycle = choice(form, "Repeat", cycles, p.frequency ?? "once");
+  const schedule = repeatFields(form, p, date);
   const notes = input(form, "Notes", p.notes ?? "", "text", true);
   notes.required = false;
   notes.maxLength = 500;
@@ -52,7 +82,7 @@ function terms(state, p = {}, done) {
   kind.onchange();
   dialog(state, form, p.id ? "Edit payable" : "New payable", "Save payable", async () => {
     const data = {name: name.value.trim(), payee: payee.value.trim(), kind: kind.value, amount_centavos: value(),
-      due: date.value, category: category.value, frequency: cycle.value, notes: notes.value.trim()};
+      due: date.value, category: category.value, ...schedule(), notes: notes.value.trim()};
     if (p.id) await api(path(p), "PATCH", {...data, version: p.version});
     else await api("payables", "POST", data);
     state.payTab = "Open";
@@ -166,7 +196,7 @@ function card(state, p) {
     p.remaining < p.amount_centavos ? "Partially paid" : "Unpaid";
   head.append(el("strong", "", p.name), el("span", "pill", status));
   panel.append(head, el("small", "muted", [p.payee, state.categories.get(p.category).label,
-    p.kind === "loan" ? "Loan" : "Bill", p.frequency !== "once" ? cycles[p.frequency] : ""].filter(Boolean).join(" · ")));
+    p.kind === "loan" ? "Loan" : "Bill", p.frequency !== "once" ? cycles[p.frequency] + (p.end_on ? " through " + dueDate(p.end_on) : " · No end date") : ""].filter(Boolean).join(" · ")));
   const alert = urgency(p);
   panel.append(el("span", alert ? (p.days <= 1 ? "bad" : "due-soon") : "",
     dueDate(p.due) + (alert ? " · " + alert : "")));
@@ -190,7 +220,10 @@ function card(state, p) {
   if (active(p)) {
     tools.append(action("Allocate", () => walletForm(state, p, {action:"allocate"})),
       action("Record payment", () => walletForm(state, p, {action:"pay"}), "pri"));
-    if (!p.allocations.length && !p.payments.length && !p.has_next) tools.append(action("Edit", () => terms(state, p)));
+    if (!p.has_next) {
+      if (p.allocations.length || p.payments.length) tools.append(action("Schedule", () => editSchedule(state, p)));
+      else tools.append(action("Edit", () => terms(state, p)));
+    }
     tools.append(action("Cancel", async () => {
       if (!confirm("Cancel this payable and release its funds? Recorded payments remain in history." +
           (p.frequency !== "once" ? " This also stops future repeats." : ""))) return;

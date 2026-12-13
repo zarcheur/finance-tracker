@@ -182,3 +182,32 @@ def test_edit(client):
     assert client.patch(f"{URL}/{pid}", json=fields).status_code == 200
     assert entry(client, pid)["remaining"] == 900
     assert client.patch(f"{URL}/{pid}", json=fields).status_code == 422
+
+
+@pytest.mark.parametrize("frequency,end,expected", [
+    ("monthly", "2027-02-28", ["2026-12-31", "2027-01-31", "2027-02-28"]),
+    ("monthly", "2027-02-27", ["2026-12-31", "2027-01-31"]),
+    ("weekly", "2027-01-07", ["2026-12-31", "2027-01-07"]),
+    ("monthly", "2026-12-31", ["2026-12-31"]),
+])
+def test_inclusive_end(client, monkeypatch, frequency, end, expected):
+    add(client, frequency=frequency, due="2026-12-31", end_on=end)
+    monkeypatch.setattr(models, "today", lambda: date(2027, 4, 1))
+    for _ in range(2):
+        assert [p["due"] for p in entries(client)] == expected
+
+
+def test_change_funded_schedule(client):
+    wid = create(client, "Cash", opening_centavos=100000)
+    pid = add(client, frequency="monthly")
+    change(client, pid, "allocate", wallet_id=wid, amount_centavos=20000)
+    change(client, pid, "pay", 201, wallet_id=wid, amount_centavos=10000, date=TODAY)
+    data = dict(version=entry(client, pid)["version"], frequency="monthly")
+    assert client.patch(f"{URL}/{pid}", json=data | {"end_on": TODAY}).status_code == 422
+    assert client.patch(f"{URL}/{pid}", json=data | {"end_on": "2027-01-20"}).status_code == 200
+    assert overview(client)["allocated"] == 10000
+    change(client, pid, "pay", 201, wallet_id=wid, amount_centavos=40000, date=TODAY)
+    last = entries(client)[-1]
+    assert last["due"] == last["end_on"] == "2027-01-20"
+    change(client, last["id"], "pay", 201, wallet_id=wid, amount_centavos=50000, date=TODAY)
+    assert len(entries(client)) == 2
