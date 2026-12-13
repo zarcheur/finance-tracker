@@ -1,4 +1,4 @@
-"""Prepare private Railway variables without putting secrets in terminal history."""
+"""Prepare private Render variables without putting secrets in terminal history."""
 import os
 import secrets
 from getpass import getpass

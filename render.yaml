@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: finance-tracker-v2
+    runtime: docker
+    branch: v2
+    region: singapore
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: TIMEZONE
+        value: Asia/Manila
+      - key: DATABASE_URL
+        sync: false
+      - key: APP_PASSWORD_HASH
+        sync: false
+      - key: SECRET_KEY
+        sync: false

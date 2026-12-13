@@ -68,46 +68,50 @@ For an ambiguous entry like “500”, choose a type before adding it.
 Never commit .env or local data.
 Revoke legacy Sheety access and rotate any reused credentials.
 
-## Deploy v2 on Railway with Neon PostgreSQL
+## Deploy v2 on Render Free with Neon PostgreSQL
 
-Use the Free plans only. Check the current allowances and billing settings in
-both dashboards before deployment. Stop if payment is required. Free usage can
-run out, and a sleeping service or database may take time to wake up. Do not
-enable paid overages or use an uptime ping to keep the service awake.
+The Blueprint in `render.yaml` requests one Free Docker web service in
+Singapore. PostgreSQL stays in Neon. This creates a separate v2 service and
+leaves any original deployment on `master` alone.
 
-1. In Neon create a dedicated Free project and database. Choose a region close
-   to the Railway service if available. Copy the PostgreSQL connection URI from
-   Connect. Preserve its TLS options, including `sslmode=require`. Use a direct
-   connection for this single-worker app.
-2. On a trusted computer, from this checkout with the virtual environment active,
-   run `python scripts/hash_password.py`. Choose a unique password and store it in
-   your password manager. The helper creates a private, Git-ignored `.env.deploy`
-   file with the password hash and a random signing key. It refuses to overwrite
-   an existing file. Keep these values private and stable across deployments.
-3. Create an empty Railway project on Free. Add one web service and connect
-   `zarcheur/finance-tracker` on branch **v2**. Check the source branch before
-   deploying. Keep the service root at the repository root. Do not create a
-   Railway database. Railway uses `railway.toml` and the Dockerfile, including
-   one Gunicorn worker, four threads, the assigned port and `/healthz`.
-4. In the service Variables editor set the following values individually.
-   Copy the complete password hash including its dollar signs. Keep the raw
-   password off the server. Do not include quotes or commit a variables file.
+1. In your existing Neon account, select a Free project with a dedicated
+   empty database, or create a Free project for Finance Tracker. Prefer
+   Singapore when available. From **Connect**, copy the direct PostgreSQL
+   connection URI with its TLS options intact. Keep it private.
+2. In the activated virtual environment on a trusted computer run
+   `python scripts/hash_password.py`. Choose a unique tracker password.
+   The helper writes a private, Git-ignored `.env.deploy` file. It refuses to
+   overwrite existing values. Keep the password in your password manager.
+3. In the Render dashboard choose **New → Blueprint**. Connect the GitHub
+   repository `zarcheur/finance-tracker`. Select **v2** as the Blueprint
+   branch and use `render.yaml` at the repository root. The default branch
+   contains the original app. If an older service is running, check your
+   workspace's remaining free hours before deploying another service.
+4. Enter the three private values when prompted. Copy values only, without
+   the variable names or surrounding quotes. Keep these values stable across
+   deployments. Never paste them in chat or commit them to Git.
 
-   | Variable | Value |
+   | Render variable | Source |
    | --- | --- |
-   | APP_ENV | production |
-   | DATABASE_URL | Neon connection URI |
-   | APP_PASSWORD_HASH | Hash from .env.deploy |
-   | SECRET_KEY | Signing key from .env.deploy |
-   | TIMEZONE | Asia/Manila |
+   | DATABASE_URL | Neon connection URI including TLS settings |
+   | APP_PASSWORD_HASH | Complete hash from .env.deploy including dollar signs |
+   | SECRET_KEY | 64 hexadecimal characters from .env.deploy |
 
-5. Use one replica. Enable sleeping if available. Deploy and check for a
-   successful health check. Generate a Railway HTTPS domain under Networking.
-   Open the domain in a private window and verify the login screen appears.
-   An unauthenticated visit to `/api/transactions` must return 401.
-6. Log in, add a test transaction, restart the web service and confirm the row
-   still exists. Sign in on a second device, refresh, and verify the same total.
-   Delete the sample record. Check the CSV exports and save backups securely.
+5. Review the proposed resources before applying. Expect exactly one **Free**
+   web service with no Render database or disk. Stop if payment or a paid
+   resource is required. Check both providers' free allowances and disable
+   paid overages. A service or database that sleeps can take time to wake up.
+6. After the build passes, open the assigned HTTPS domain. Verify `/healthz`
+   returns `ok`, a private window redirects to login, and unauthenticated
+   requests to `/api/transactions` return 401. Log in, add a sample record,
+   restart the service and confirm the record persists. Verify the same total
+   after refreshing a second device. Delete the sample and test CSV export.
+
+If the Blueprint workflow cannot select the branch, create a **Web Service**
+from the same repository and select `v2`, Docker, Singapore, Free and
+`/healthz`. Leave the start command at the Dockerfile default. Set the three
+private variables above plus `APP_ENV=production` and `TIMEZONE=Asia/Manila`.
+Use only one deployment method.
 
 ### Install and check offline sync
 
