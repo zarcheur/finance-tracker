@@ -3,7 +3,7 @@ import {el} from "../transaction-ui.js";
 import {action, walletForm, assignHistory, transferForm, quickEntry, reconcile, groups, kinds} from "../wallet-forms.js";
 import {amount, percent, signed, monthLabel} from "../format.js";
 import {toast} from "../toast.js";
-import {icon} from "../icons.js";
+import {privacyButton} from "../wallet-data.js";
 
 function show(state, cents) {
   return state.masked ? "••••" : amount(cents);
@@ -16,7 +16,6 @@ function history(state, w) {
 
 function tile(state, w) {
   const card = el("article", "wallet-tile");
-  card.style.setProperty("--tone", "var(--c-" + w.color + ")");
   const head = el("div", "wallet-line");
   head.append(el("span", "wallet-icon", w.icon), el("strong", "", w.name));
   if (w.default) head.append(el("small", "wallet-tag", "Default"));
@@ -44,7 +43,7 @@ function tile(state, w) {
 
 function totals(state, data) {
   const strip = el("div", "wallet-totals");
-  for (const [key, label] of [["available","Available cash"], ["total","Total funds"], ["reserved","Reserved"],
+  for (const [key, label] of [["available","Total funds"], ["total","All balances"], ["reserved","Reserved"],
     ["savings","Savings"], ["restricted","Restricted"]]) {
     const cell = el("div");
     cell.append(el("small", "muted", label), el("b", "", show(state, data.totals[key])));
@@ -64,7 +63,6 @@ function insights(state, data) {
     const part = sum && !w.archived ? percent(Math.max(0, w.current), sum) : "0%";
     const meter = el("div", "wallet-meter");
     meter.style.setProperty("--share", state.masked ? "0%" : part);
-    meter.style.setProperty("--tone", "var(--c-" + w.color + ")");
     line.append(el("strong", "", w.icon + " " + w.name), meter,
       el("small", "", w.archived ? "Archived" : state.masked ? "••••" : part + " of funds"),
       el("small", "", w.payments + " payments · " + show(state, w.spent)),
@@ -80,15 +78,7 @@ function render(state, root, data) {
   root.replaceChildren();
   const bar = el("div", "wallet-line wallet-header");
   bar.append(el("h2", "", "Current balances"));
-  const eye = action("", () => {
-    state.masked = !state.masked;
-    try { localStorage.setItem("ft.masked", String(state.masked)); } catch { /* Session only. */ }
-    render(state, root, data);
-  });
-  eye.append(icon(state.masked ? "eye-off" : "eye"));
-  eye.title = state.masked ? "Show balances" : "Hide balances";
-  eye.setAttribute("aria-label", eye.title);
-  if (active.length) bar.append(eye);
+  if (data.items.length) bar.append(privacyButton(state, () => render(state, root, data)));
   bar.append(action("New wallet", () => walletForm(state), "pri"));
   root.append(bar);
   if (active.length) {

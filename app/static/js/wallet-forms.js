@@ -107,10 +107,8 @@ export function walletForm(state, w = {}) {
   const reserve = currency(form, "Maintaining", w.maintaining_centavos ?? 0);
   const threshold = currency(form, "Low alert", w.low_balance_centavos, true);
   form.append(el("small", "muted wide", "Leave Low alert blank to turn it off."));
-  const icon = input(form, "Icon or emoji", w.icon ?? "💵");
+  const icon = input(form, "Icon or emoji", w.icon ?? "💵", "text", true);
   icon.maxLength = 10;
-  const color = choice(form, "Color", {salary: "Green", food: "Orange", transportation: "Blue",
-    health: "Teal", shopping: "Rose", education: "Plum", general: "Neutral", bills: "Gold"}, w.color ?? "salary");
   const aliases = input(form, "Aliases, separated by commas", w.aliases?.join(", ") ?? "", "text", true);
   aliases.required = false;
   aliases.placeholder = "e.g. gc, g-cash";
@@ -138,7 +136,7 @@ export function walletForm(state, w = {}) {
     api(w.id ? "wallets/" + w.id : "wallets", w.id ? "PATCH" : "POST", {
       name: name.value, kind: kind.value, classification: group.value, opening_date: date.value,
       opening_centavos: opening(), maintaining_centavos: reserve(), low_balance_centavos: threshold(),
-      icon: icon.value, color: color.value, aliases: aliases.value.split(",").map(a => a.trim()).filter(Boolean),
+      icon: icon.value, aliases: aliases.value.split(",").map(a => a.trim()).filter(Boolean),
       default: group.value === "liquid" && primary.checked,
     }), archive);
 }

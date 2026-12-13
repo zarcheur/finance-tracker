@@ -1,56 +1,105 @@
-import {pie} from "../pie.js";
+import {expenseDonut, fundsList} from "../pie.js";
 import {api} from "../api.js";
 import {el} from "../transaction-ui.js";
-import {longDate, money, monthLabel, today} from "../format.js";
+import {transactionRow} from "./transactions.js";
+import {dayLabel, longDate, money, monthLabel, percent, shiftMonth, today} from "../format.js";
 import {toast} from "../toast.js";
+import {privacyButton} from "../wallet-data.js";
 
 export function home(state) {
   const root = el("div");
   root.id = "hc";
   const heading = el("div", "today");
-  heading.append(el("div", "eyebrow", "Today"), el("h2", "", longDate(today())));
+  const date = el("div");
+  date.append(el("div", "eyebrow", "Today"), el("h2", "", longDate(today())));
+  heading.append(date, privacyButton(state, () => refreshCharts(state)));
   state.composer.hidden = false;
   state.charts = el("div", "home-charts");
   root.append(heading, state.composer, state.charts);
   return root;
 }
 
+function comparison(summary) {
+  const prior = summary.previous.expense_centavos;
+  const difference = summary.expense_centavos - prior;
+  const month = monthLabel(shiftMonth(summary.month, -1));
+  if (!prior) return "No spending in " + month;
+  if (!difference) return "Same spending as " + month;
+  const change = percent(Math.abs(difference), prior);
+  return (change === "0%" ? "<1%" : change) + (difference > 0 ? " more" : " less") +
+    " than all of " + month;
+}
+
 export function refreshCharts(state) {
   const target = state.charts;
   const month = state.month;
-  const cash = el("section", "home-pie");
-  const expenses = el("section", "home-pie");
-  target.replaceChildren(cash, expenses);
+  target.replaceChildren();
+  if (state.masked) {
+    target.append(el("p", "muted wide", "Balances, spending and recent transactions are hidden."));
+    return;
+  }
 
-  async function load(panel, title, period, request, empty) {
-    panel.append(el("div", "eyebrow", period), el("h3", "", title));
+  function panel(title, period, cls = "") {
+    const section = el("section", "home-panel " + cls);
+    section.append(el("div", "eyebrow", period), el("h3", "", title));
+    target.append(section);
+    return section;
+  }
+
+  async function load(section, render) {
     const body = el("div", "skel");
-    panel.append(body);
+    section.append(body);
     try {
-      const rows = await request();
-      if (panel.isConnected) body.replaceWith(pie(title, rows, empty));
+      const content = await render();
+      if (section.isConnected) body.replaceWith(content);
     } catch {
       const retry = el("button", "", "Retry");
       retry.onclick = () => state.refresh();
-      body.replaceWith(el("p", "muted", "Couldn’t load this chart."), retry);
+      body.replaceWith(el("p", "muted", "Couldn’t load these details."), retry);
     }
   }
 
-  load(cash, "Available cash", "Right now", async () => {
+  load(panel("Total funds", "Right now"), async () => {
     const data = await state.walletReady;
-    if (!data) throw Error("Wallets unavailable");
-    if (state.masked) return null;
-    return data.items.filter(w => !w.archived && w.classification === "liquid" && w.available > 0)
-      .map(w => ({name: w.name, value: w.available, color: w.color}))
+    const rows = data.items.filter(w => !w.archived && w.classification === "liquid" && w.available > 0)
+      .map(w => ({name: w.name, value: w.available, icon: w.icon, id: w.id}))
       .sort((a, b) => b.value - a.value);
-  }, "No spendable cash in your wallets yet.");
+    return fundsList(rows, data.totals.available, row => {
+      state.filterWallet = String(row.id);
+      location.hash = "#/transactions";
+    });
+  });
 
-  load(expenses, "Total expenses", monthLabel(month), async () => {
+  load(panel("Total expenses", monthLabel(month)), async () => {
     const summary = await api("summary?month=" + month);
-    return summary.by_category.filter(row => row.expense_centavos > 0).map(row => ({
-      name: state.categories.get(row.category).label, value: row.expense_centavos, color: row.category,
+    const rows = summary.by_category.filter(row => row.expense_centavos > 0).map(row => ({
+      name: state.categories.get(row.category).label, value: row.expense_centavos, category: row.category,
     }));
-  }, "No expenses recorded this month.");
+    const body = expenseDonut(rows, summary.expense_centavos, row => {
+      state.filterCategory = row.category;
+      location.hash = "#/transactions";
+    });
+    if (month !== "0001-01") body.prepend(el("small", "comparison", comparison(summary)));
+    return body;
+  });
+
+  const recent = panel("Recent transactions", monthLabel(month), "history wide");
+  const all = el("a", "more", "View all transactions");
+  all.href = "#/transactions";
+  recent.append(all);
+  load(recent, async () => {
+    const [{items}] = await Promise.all([
+      api("transactions?month=" + month + "&limit=5&include_moves=1"), state.walletReady,
+    ]);
+    const list = el("div", "recent-list");
+    if (!items.length) list.append(el("p", "muted", "No transactions this month."));
+    for (const item of items) {
+      const row = transactionRow(state, item, false);
+      row.querySelector(".tx-detail small").prepend(dayLabel(item.occurred_on) + " · ");
+      list.append(row);
+    }
+    return list;
+  });
 }
 
 export function saved(state, items, view) {

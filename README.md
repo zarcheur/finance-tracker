@@ -118,11 +118,14 @@ Use only one deployment method.
 1. Open **Wallets → New wallet**. Create your own accounts and enter each opening
    balance as of the date you choose. The first liquid wallet becomes the default.
    To switch, edit another liquid wallet and select **Use by default**.
-2. **Available cash** adds each liquid wallet’s positive balance above its
+2. **Total funds** adds each liquid wallet’s positive balance above its
    maintaining amount. Restricted funds (such as Beep) and savings have separate
-   totals. Total funds includes all active balances, including negative balances.
+   totals. **All balances** includes all active balances, including negative balances.
    Archive excludes a wallet from totals and preserves its history. The eye
-   button masks the overview amounts only.
+   button masks wallet balances and hides the Home breakdowns and recent list.
+   Select a wallet, expense category or doughnut segment on Home to open its
+   transactions for the selected month. Funds always show current balances.
+   The comparison uses the whole prior month, including when this month is in progress.
 3. Existing transactions begin unassigned. Use **Assign previous transactions**
    to select up to 200 at a time. Leave **Already counted** checked if the opening
    snapshot already includes those transactions. Entries before the opening

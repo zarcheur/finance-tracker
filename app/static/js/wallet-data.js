@@ -1,3 +1,4 @@
+import {icon} from "./icons.js";
 import {amount} from "./format.js";
 
 export function picker(rows, value, empty = "Unassigned") {
@@ -37,4 +38,22 @@ export function confirmBalances(state, items, original) {
     }
   }
   return !warnings.length || confirm(warnings.join("\n") + "\nContinue anyway?");
+}
+
+export function privacyButton(state, refresh) {
+  const button = document.createElement("button");
+  button.type = "button";
+  function update() {
+    button.replaceChildren(icon(state.masked ? "eye-off" : "eye"));
+    button.title = state.masked ? "Show balances" : "Hide balances";
+    button.setAttribute("aria-label", button.title);
+  }
+  button.onclick = () => {
+    state.masked = !state.masked;
+    try { localStorage.setItem("ft.masked", String(state.masked)); } catch { /* Session only. */ }
+    update();
+    refresh();
+  };
+  update();
+  return button;
 }

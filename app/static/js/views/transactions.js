@@ -29,6 +29,11 @@ function filters(state, list) {
   for (const [slug, option] of state.categories) {
     category.add(new Option(option.emoji + " " + option.label, slug));
   }
+  if (state.filterCategory) {
+    list.kind = "expense";
+    category.value = state.filterCategory;
+    state.filterCategory = "";
+  }
   const wallet = el("select", "q");
   wallet.setAttribute("aria-label", "Filter by wallet");
   list.wallet = state.filterWallet ?? "";
@@ -85,7 +90,7 @@ function filters(state, list) {
   return bar;
 }
 
-function transactionRow(state, item, flash) {
+export function transactionRow(state, item, flash) {
   const {label, emoji} = state.categories.get(item.category) ?? {};
   const row = action("", () => edit(state, item));
   row.className = "tx-row" + (flash ? " flash" : "");
