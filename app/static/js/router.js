@@ -18,7 +18,8 @@ export function updateMonth(state) {
   month.dateTime = state.month;
   month.title = monthLabel(state.month);
   month.textContent = phone.matches ? shortMonth(state.month) : month.title;
-  document.querySelector("#export").href = "/api/export.csv?month=" + state.month;
+  const exportMonth = state.route === "#/home" ? today().slice(0, 7) : state.month;
+  document.querySelector("#export").href = "/api/export.csv?month=" + exportMonth;
   document.querySelector("#next").disabled = state.month >= today().slice(0, 7);
   document.querySelector("#prev").disabled = state.month === "0001-01";
 }
@@ -29,6 +30,8 @@ export function route(state) {
   state.history = null;
   state.route = location.hash;
   const [title, render] = views.get(state.route);
+  document.querySelector(".top [data-add]").hidden = state.route === "#/home";
+  document.querySelector(".month-picker").hidden = state.route === "#/home";
   document.title = title + " · Finance Tracker";
   document.querySelector(".title").textContent = title;
   for (const link of document.querySelectorAll('nav a[href^="#/"]')) {

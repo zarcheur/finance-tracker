@@ -59,7 +59,7 @@ curl -i -X POST http://127.0.0.1:5000/login
 ## Test the composer
 
 Run `python -m pytest -q` for the parser and API tests. For a browser check,
-use a development database and sign in. Select Add (+ on mobile). Type “bought coffee 95 and paid 20
+use a development database and sign in. On Home, type “bought coffee 95 and paid 20
 for jeep” and press Enter. Review the two cards, edit an amount and add both.
 Check recent transactions, then press Undo within six seconds. Both rows
 should disappear. Save another entry, open its row, delete it and use Undo to restore it.
@@ -138,7 +138,7 @@ Use only one deployment method.
 
 ### Install and check offline sync
 
-Open the permanent HTTPS domain online and log in. Use Install app in Chrome
+Open the permanent HTTPS domain online and log in. Open the three-dot sidebar menu and use Install app in Chrome
 or Edge when offered, or Share → Add to Home Screen in Safari on iPhone.
 Open the installed app online once before disconnecting. The service worker
 caches the empty entry form and public assets only. The wallet picker stores
