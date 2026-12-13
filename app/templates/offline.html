@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block page %}
+<main class="quick-entry card">
+  <div class="eyebrow">Finance Tracker</div>
+  <h1>Add a transaction</h1>
+  <p id="connection" class="muted"></p>
+  {% include "_sync.html" %}
+  <form id="quick-form" hidden>
+    <label>Amount (₱)
+      <input class="q" id="quick-amount" inputmode="decimal" placeholder="0.00" required>
+    </label>
+    <label>Type
+      <select class="q" id="quick-type">
+        <option value="expense">Expense</option>
+        <option value="income">Income</option>
+      </select>
+    </label>
+    <label>Category
+      <select class="q" id="quick-category" required>
+        {% for slug, category in categories.items() %}
+        <option value="{{ slug }}" data-kind="{{ category.kind }}">{{ category.emoji }} {{ category.label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Date
+      <input class="q" type="date" id="quick-date" min="0001-01-01" required>
+    </label>
+    <label>Description
+      <input class="q" id="quick-description" maxlength="200" required placeholder="Lunch">
+    </label>
+    <button class="pri" type="submit">Save transaction</button>
+    <span role="status" id="quick-feedback"></span>
+  </form>
+  <p class="muted">Pending entries stay in this browser until synced. Use a trusted device and keep its site data.</p>
+  <a href="/" id="return">Return to Finance Tracker</a>
+</main>
+<script type="module" src="/static/js/offline.js"></script>
+{% endblock %}

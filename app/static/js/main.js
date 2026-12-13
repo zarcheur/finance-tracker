@@ -1,0 +1,142 @@
+import {setupSync} from "./queue.js";
+import {refreshInsights} from "./views/insights.js";
+import {openAppearanceDialog} from "./appearance.js";
+import {shiftMonth, today} from "./format.js";
+import {icon} from "./icons.js";
+import {phone, route, updateMonth} from "./router.js";
+import {setupComposer} from "./composer.js";
+import {openModal} from "./modal.js";
+import {refreshHome, saved} from "./views/home.js";
+
+const state = {
+  refresh(ids = []) {
+    if (state.route === "#/transactions") state.history.reload(ids);
+    else if (state.route === "#/insights") refreshInsights(state);
+    else refreshHome(state, ids);
+  },
+  month: today().slice(0, 7), request: 0, items: [], notices: [], busy: false,
+  composer: document.querySelector("#composer"),
+  categories: new Map(Array.from(document.querySelector("#categories").content.children,
+    option => [option.value, option.dataset])),
+};
+
+setupComposer(state, items => saved(state, items, month => {
+  state.month = month;
+  if (state.route === "#/insights") location.hash = "#/home";
+  else {
+    updateMonth(state);
+    state.refresh(items.map(item => item.id));
+  }
+}));
+const nav = document.querySelector("#nav");
+const menu = document.querySelector("#menu");
+const backdrop = document.querySelector("#backdrop");
+const top = document.querySelector("#btop");
+
+for (const node of document.querySelectorAll("[data-icon]")) {
+  node.prepend(icon(node.dataset.icon));
+}
+
+function drawer(open) {
+  const returnFocus = !open && phone.matches && nav.contains(document.activeElement);
+  menu.setAttribute("aria-expanded", String(open));
+  nav.classList.toggle("open", open);
+  nav.inert = phone.matches && !open;
+  backdrop.classList.toggle("show", open);
+  document.querySelector("main").inert = open;
+  document.querySelector("#bnav").inert = open;
+  top.inert = open;
+  if (open) nav.querySelector(".on").focus();
+  else if (returnFocus) menu.focus();
+}
+
+menu.addEventListener("click", () => drawer(true));
+backdrop.addEventListener("click", () => drawer(false));
+nav.addEventListener("click", event => {
+  if (phone.matches && event.target.closest("a")) drawer(false);
+});
+document.addEventListener("keydown", event => {
+  if (!nav.classList.contains("open") || document.querySelector("#modal").open) return;
+  if (event.key === "Escape") drawer(false);
+  if (event.key === "Tab") {
+    const links = nav.querySelectorAll("a, button");
+    const first = links[0], last = links[links.length - 1];
+    if (document.activeElement === (event.shiftKey ? first : last)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  }
+});
+document.querySelector("#appearance").addEventListener("click", openAppearanceDialog);
+for (const button of document.querySelectorAll("[data-add]")) {
+  button.addEventListener("click", () => {
+    if (state.route !== "#/home") {
+      state.composer.hidden = false;
+      openModal("Add a transaction", state.composer);
+    }
+    state.composer.querySelector("textarea").focus();
+  });
+}
+for (const [id, step] of [["prev", -1], ["next", 1]]) {
+  document.getElementById(id).addEventListener("click", () => {
+    state.month = shiftMonth(state.month, step);
+    updateMonth(state);
+    state.refresh();
+  });
+}
+phone.addEventListener("change", () => {
+  drawer(false);
+  updateMonth(state);
+});
+window.addEventListener("hashchange", () => {
+  drawer(false);
+  document.querySelector("#modal[open]")?.close();
+  route(state);
+  document.querySelector(".title").focus({preventScroll: true});
+});
+top.addEventListener("click", () => {
+  window.scrollTo(0, 0);
+  document.querySelector(".title").focus();
+});
+window.addEventListener("scroll", () => {
+  top.hidden = window.scrollY < 300;
+  top.classList.toggle("show", !top.hidden);
+});
+function connection() {
+  document.querySelector("#offline").hidden = navigator.onLine;
+  document.querySelector(".entry-link").hidden = navigator.onLine;
+}
+window.addEventListener("online", connection);
+window.addEventListener("offline", connection);
+connection();
+drawer(false);
+route(state);
+
+setupSync(() => state.refresh());
+try { localStorage.setItem("ft.entry", "enabled"); } catch { /* Storage disabled. */ }
+nav.querySelector("form").addEventListener("submit", () => {
+  try { localStorage.removeItem("ft.entry"); } catch { /* Storage disabled. */ }
+});
+
+const install = document.querySelector("#install");
+let prompt;
+window.addEventListener("beforeinstallprompt", event => {
+  event.preventDefault();
+  prompt = event;
+  install.hidden = false;
+});
+install.addEventListener("click", async () => {
+  if (!prompt) return;
+  const current = prompt;
+  prompt = null;
+  install.hidden = true;
+  await current.prompt();
+});
+window.addEventListener("appinstalled", () => { install.hidden = true; });
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js").catch(() => {
+    const link = document.querySelector(".entry-link");
+    link.textContent = "Offline startup unavailable. Open manual entry while connected.";
+    link.hidden = false;
+  });
+}

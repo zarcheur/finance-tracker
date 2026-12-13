@@ -1,0 +1,76 @@
+import {icon} from "./icons.js";
+import {openModal} from "./modal.js";
+
+const {initial, modes, skins, valid, resolveMode} = window.ftTheme;
+export {resolveMode};
+
+export function getAppearance() {
+  return {...initial};
+}
+
+export function setAppearance(key, value) {
+  if (!["skin", "mode"].includes(key) || !valid({...initial, [key]: value})) return;
+  initial[key] = value;
+  try {
+    localStorage.setItem("ft.appearance", JSON.stringify(initial));
+  } catch { /* Keep the choice for this page when storage is unavailable. */ }
+  applyAppearance();
+}
+
+export function applyAppearance() {
+  const root = document.documentElement;
+  const theme = resolveMode(initial.mode);
+  root.dataset.skin = initial.skin;
+  root.dataset.theme = theme;
+  document.querySelector("#meta-theme").content = getComputedStyle(root).getPropertyValue("--bg").trim();
+  const toggle = document.querySelector("#bt");
+  if (toggle) {
+    toggle.replaceChildren(icon(theme === "light" ? "moon" : "sun"));
+    toggle.title = theme === "light" ? "Switch to dark mode" : "Switch to light mode";
+    toggle.setAttribute("aria-label", toggle.title);
+  }
+}
+
+function choices(key, values) {
+  const field = document.createElement("fieldset");
+  field.className = "appearance-field";
+  const legend = document.createElement("legend");
+  legend.textContent = key === "skin" ? "Skin" : "Mode";
+  const options = document.createElement("div");
+  options.className = "appearance-choices";
+  for (const value of values) {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "radio";
+    input.name = key;
+    input.value = value;
+    input.checked = initial[key] === value;
+    input.addEventListener("change", () => setAppearance(key, value));
+    label.append(input);
+    if (key === "skin") {
+      const dot = document.createElement("i");
+      dot.className = "swatch-" + value;
+      label.append(dot);
+    }
+    label.append(value === "time" ? "Time of day" : value[0].toUpperCase() + value.slice(1));
+    options.append(label);
+  }
+  field.append(legend, options);
+  return field;
+}
+
+export function openAppearanceDialog() {
+  const content = document.createDocumentFragment();
+  content.append(choices("skin", skins), choices("mode", modes));
+  openModal("Appearance", content);
+}
+
+applyAppearance();
+document.querySelector("#bt")?.addEventListener("click", () => {
+  setAppearance("mode", document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyAppearance);
+setInterval(applyAppearance, 300000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) applyAppearance();
+});

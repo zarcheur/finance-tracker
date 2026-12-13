@@ -1,4 +1,15 @@
-config.py
+/config.py
+.env
+instance/
+*.db
 .venv/
+.venv-v2/
+pycache/
 __pycache__/
 *.pyc
+.pytest_cache/
+.idea/
+.env.*
+!.env.example
+*.csv
+*.dump

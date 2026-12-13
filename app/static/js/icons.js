@@ -1,0 +1,34 @@
+const paths = {
+  "palette": 'M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1-3.7 1.7 1.7 0 0 1 1-3.1h3A3 3 0 0 0 21 11a9 9 0 0 0-9-8ZM7 10h.01M10 7h.01M15 7h.01M18 10h.01',
+  "check": 'M4 12l5 5L20 6',
+  "calendar": 'M4 5h16v16H4zM4 10h16M8 3v4m8-4v4',
+  "chart": 'M3 3v18h18M7 16v-4m5 4V7m5 9v-6',
+  "pencil": 'M3 21l1-6L16 3l5 5L9 20zM14 5l5 5',
+  "plus": 'M12 5v14M5 12h14',
+  "home": 'M3 11l9-8 9 8M5 10v10h14V10',
+  "list": 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+  "download": 'M12 4v12m-5-5l5 5 5-5M5 20h14',
+  "logout": 'M9 4H5v16h4M16 8l4 4-4 4M20 12H9',
+  "menu": 'M4 6h16M4 12h16M4 18h16',
+  "x": 'M6 6l12 12M18 6L6 18',
+  "trash": 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
+  "chevron-left": 'M15 6l-6 6 6 6',
+  "chevron-right": 'M9 6l6 6-6 6',
+  "sun": 'M12 8a4 4 0 1 0 .01 0ZM12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+  "moon": 'M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z',
+};
+
+export function icon(name, size = 20) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  const attributes = {
+    width: size, height: size, viewBox: "0 0 24 24", fill: "none",
+    stroke: "currentColor", "stroke-width": 1.75, "stroke-linecap": "round",
+    "stroke-linejoin": "round", "aria-hidden": true,
+  };
+  for (const [key, value] of Object.entries(attributes)) svg.setAttribute(key, value);
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", paths[name]);
+  svg.append(path);
+  return svg;
+}

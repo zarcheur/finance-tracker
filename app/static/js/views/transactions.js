@@ -1,0 +1,209 @@
+import {api} from "../api.js";
+import {dayLabel, money, signed} from "../format.js";
+import {badge, edit, el, rowFocus} from "../transaction-ui.js";
+
+const PAGE = 50;
+
+function action(label, handler) {
+  const button = el("button", "", label);
+  button.type = "button";
+  button.addEventListener("click", handler);
+  return button;
+}
+
+function filters(state, list) {
+  const bar = el("div", "sbar");
+  const search = el("input", "q");
+  search.type = "search";
+  search.placeholder = "Search descriptions";
+  search.maxLength = 200;
+  search.setAttribute("aria-label", search.placeholder);
+  const types = el("div", "seg");
+  types.setAttribute("role", "group");
+  types.setAttribute("aria-label", "Transaction type");
+  const category = el("select", "q");
+  category.setAttribute("aria-label", "Category");
+  category.add(new Option("All categories", ""));
+  for (const [slug, option] of state.categories) {
+    category.add(new Option(option.emoji + " " + option.label, slug));
+  }
+  const clear = action("Clear", () => {
+    category.value = search.value = "";
+    list.kind = "";
+    search.focus();
+    update();
+  });
+  function update(delay = 0) {
+    list.query = search.value.trim();
+    list.category = category.value;
+    clear.hidden = !list.filtered();
+    for (const button of types.children) {
+      const on = button.value === list.kind;
+      button.classList.toggle("on", on);
+      button.setAttribute("aria-pressed", String(on));
+    }
+    list.dispose();
+    list.limit = PAGE;
+    list.timer = setTimeout(() => list.reload(), delay);
+  }
+  for (const label of ["All", "Income", "Expense"]) {
+    const button = action(label, () => {
+      list.kind = button.value;
+      update();
+    });
+    button.value = label === "All" ? "" : label.toLowerCase();
+    types.append(button);
+  }
+  search.addEventListener("input", () => update(250));
+  category.addEventListener("change", () => update());
+  bar.append(search, types, category, clear);
+  bar.addEventListener("focusin", event => {
+    const bounds = bar.getBoundingClientRect();
+    const target = event.target.getBoundingClientRect();
+    if (target.left < bounds.left + 4) bar.scrollLeft += target.left - bounds.left - 4;
+    else if (target.right > bounds.right - 4) bar.scrollLeft += target.right - bounds.right + 4;
+  });
+  list.clear = () => clear.click();
+  update();
+  return bar;
+}
+
+function transactionRow(state, item, flash) {
+  const {label, emoji} = state.categories.get(item.category);
+  const row = action("", () => edit(state, item));
+  row.className = "tx-row" + (flash ? " flash" : "");
+  row.dataset.id = item.id;
+  const detail = el("span", "tx-detail");
+  const meta = el("small", "muted");
+  const pill = el("span", "pill p-sub", label);
+  pill.style.setProperty("--sc", "var(--c-" + item.category + ")");
+  pill.style.setProperty("--tint", "var(--b-" + item.category + ")");
+  meta.append(pill, " · " + item.type);
+  detail.append(el("strong", "description", item.description), meta);
+  row.append(badge(item.category, emoji), detail, el("b", "amount " + item.type, money(item)));
+  return row;
+}
+
+function grouped(state, rows, limit, ids) {
+  const fragment = document.createDocumentFragment();
+  const totals = new Map();
+  for (const item of rows) {
+    const value = item.type === "income" ? item.amount_centavos : -item.amount_centavos;
+    totals.set(item.occurred_on, (totals.get(item.occurred_on) ?? 0) + value);
+  }
+  let day;
+  for (const item of rows.slice(0, limit)) {
+    if (item.occurred_on !== day) {
+      day = item.occurred_on;
+      const heading = el("h2", "tx-day eyebrow", dayLabel(day));
+      const net = totals.get(day);
+      heading.append(el("span", "amount " + (net < 0 ? "expense" : "income"), signed(net)));
+      fragment.append(heading);
+    }
+    fragment.append(transactionRow(state, item, ids.includes(item.id)));
+  }
+  return fragment;
+}
+
+function empty(list) {
+  const block = el("div", "empty");
+  if (list.filtered()) {
+    block.append(el("p", "", "No matches."), action("Clear filters", list.clear));
+  } else {
+    block.textContent = "Nothing here yet. Type your first transaction above, try ‘spent 150 on lunch’.";
+  }
+  return block;
+}
+
+// Read through the last visible date so a page break never splits its net total.
+async function readPage(list, params, append, current) {
+  const rows = append ? list.rows.slice() : [];
+  let data = append ? list.data : null;
+  while (!data || (rows.length < data.total &&
+    (rows.length < list.limit || rows.at(-1).occurred_on === rows[list.limit - 1].occurred_on))) {
+    params.set("offset", rows.length);
+    params.set("limit", Math.min(200, Math.max(PAGE, list.limit - rows.length + 1)));
+    data = await api("transactions?" + params);
+    if (!current()) return null;
+    rows.push(...data.items);
+    if (!data.items.length) break;
+  }
+  return {rows, data};
+}
+
+function skeleton() {
+  const block = el("div", "tx-loading");
+  block.setAttribute("aria-label", "Loading transactions");
+  for (let i = 0; i < 3; i++) block.append(el("div", "skel"));
+  return block;
+}
+
+export function transactions(state) {
+  const root = el("section", "history");
+  const summary = el("p", "tx-summary");
+  summary.setAttribute("role", "status");
+  const results = el("div", "tx-results");
+  const footer = el("div", "tx-footer");
+  const list = {
+    kind: "", query: "", category: "", revision: 0, month: state.month, limit: PAGE,
+    filtered() { return Boolean(this.kind || this.query || this.category); },
+    dispose() {
+      clearTimeout(this.timer);
+      this.revision++;
+      footer.replaceChildren();
+    },
+    reload: (ids = []) => load(ids, false),
+  };
+  state.history = list;
+  root.append(filters(state, list), summary, results, footer);
+
+  async function load(ids, append) {
+    list.dispose();
+    const revision = list.revision;
+    const current = () => revision === list.revision;
+    if (state.month !== list.month) {
+      list.limit = PAGE;
+      list.month = state.month;
+    }
+    const params = new URLSearchParams({month: list.month});
+    if (list.query) params.set("q", list.query);
+    if (list.kind) params.set("type", list.kind);
+    if (list.category) params.set("category", list.category);
+    const previousCount = results.querySelectorAll(".tx-row").length;
+    if (!append && !ids.length) {
+      summary.textContent = "";
+      results.replaceChildren(skeleton());
+    } else if (append) footer.append(skeleton());
+    results.setAttribute("aria-busy", "true");
+    try {
+      const page = await readPage(list, params, append, current);
+      if (!current()) return;
+      Object.assign(list, page);
+      const {total, sum_income_centavos: income, sum_expense_centavos: expense} = list.data;
+      summary.replaceChildren(total + (total === 1 ? " transaction" : " transactions"),
+        " · ", el("span", "", "Income " + signed(income)),
+        " · ", el("span", "", "Expenses " + signed(-expense)));
+      const restore = rowFocus(results);
+      results.replaceChildren(total ? grouped(state, list.rows, list.limit, ids) : empty(list));
+      footer.replaceChildren();
+      if (total > list.limit) {
+        footer.append(action("Load more", () => {
+          list.limit += PAGE;
+          load([], true);
+        }));
+      }
+      const rows = results.querySelectorAll(".tx-row");
+      if (append && document.activeElement === document.body) rows[previousCount]?.focus();
+      else restore();
+    } catch {
+      if (!current()) return;
+      const error = el("div", "card load-error", "Couldn’t load transactions. ");
+      error.append(action("Retry", () => load(ids, append)));
+      if (!append) results.replaceChildren();
+      footer.replaceChildren(error);
+    } finally {
+      if (current()) results.removeAttribute("aria-busy");
+    }
+  }
+  return root;
+}

@@ -1,0 +1,56 @@
+from flask import (
+    Blueprint, Response, current_app, make_response, redirect, render_template,
+    request, session, url_for,
+)
+
+from ..categories import CATEGORIES
+from ..security import csrf_token
+
+pages = Blueprint("pages", __name__)
+
+
+@pages.get("/")
+def home() -> Response:
+    if not session.get("logged_in"):
+        return redirect(url_for("pages.login"))
+    return make_response(render_template("index.html", categories=CATEGORIES))
+
+
+@pages.route("/login", methods=["GET", "POST"])
+def login() -> Response:
+    if request.method == "GET":
+        return make_response(render_template("login.html"))
+    throttle = current_app.extensions["login_throttle"]
+    status = throttle.verify(request.remote_addr or "", request.form.get("password", ""))
+    if status != 200:
+        message = "Incorrect password." if status == 401 else "Too many attempts. Try again later."
+        return make_response(render_template("login.html", error=message), status)
+    session.clear()
+    session.permanent = True
+    session["logged_in"] = True
+    csrf_token()
+    return redirect(url_for("pages.home"))
+
+
+@pages.post("/logout")
+def logout() -> Response:
+    session.clear()
+    return redirect(url_for("pages.login"))
+
+
+@pages.get("/healthz")
+def healthz() -> Response:
+    return Response("ok", mimetype="text/plain")
+
+
+@pages.get("/offline")
+def offline() -> Response:
+    # This page is safe to cache. It never contains user data or a session token.
+    return make_response(render_template("offline.html", offline_shell=True, categories=CATEGORIES))
+
+
+@pages.get("/sw.js")
+def service_worker() -> Response:
+    response = current_app.send_static_file("sw.js")
+    response.headers["Cache-Control"] = "no-cache"
+    return response

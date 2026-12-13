@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block page %}
+{% set routes = [('home', 'Home', 'home'), ('transactions', 'Transactions', 'list'), ('insights', 'Insights', 'chart')] %}
+<div id="app">
+  <nav id="nav" aria-label="Sidebar">
+    <div class="brand">
+      <img class="brand-logo" src="/static/android-chrome-192x192.png" width="32" height="32" alt="">
+      Finance Tracker
+    </div>
+    {% for route, label, symbol in routes %}
+    <a href="#/{{ route }}"><span class="nl" data-icon="{{ symbol }}">{{ label }}</span></a>
+    {% endfor %}
+    <div class="nav-div"></div>
+    <a href="/offline"><span class="nl" data-icon="pencil">Manual entry</span></a>
+    <button id="install" data-icon="download" hidden>Install app</button>
+    <button id="appearance" data-icon="palette" aria-haspopup="dialog">Appearance</button>
+    <a id="export" download><span class="nl" data-icon="download">Export this month (CSV)</span></a>
+    <a href="/api/export.csv" download><span class="nl" data-icon="download">Export everything (CSV)</span></a>
+    <form action="{{ url_for('pages.logout') }}" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button data-icon="logout">Log out</button>
+    </form>
+  </nav>
+  <div id="backdrop"></div>
+  <main>
+    <header class="top">
+      <button id="menu" aria-label="Menu" aria-controls="nav" aria-expanded="false" data-icon="menu"></button>
+      <h1 class="title" tabindex="-1"></h1>
+      <span class="sp"></span>
+      <span id="offline" class="pill p-warn" role="status" hidden>Offline</span>
+      <div class="month-picker">
+        <button id="prev" aria-label="Previous month" data-icon="chevron-left"></button>
+        <time id="month" aria-live="polite"></time>
+        <button id="next" aria-label="Next month" data-icon="chevron-right" disabled></button>
+      </div>
+      <button id="bt" aria-label="Toggle theme"></button>
+      <button class="pri" data-add data-icon="plus" hidden>Add</button>
+    </header>
+    <a class="entry-link" href="/offline" hidden>Offline · Add a transaction manually</a>
+    {% include "_sync.html" %}
+    <div id="view"></div>
+  </main>
+  <nav id="bnav" aria-label="Bottom tabs">
+    {% for route, label, symbol in routes %}
+    <a href="#/{{ route }}" data-icon="{{ symbol }}">{{ label }}</a>
+    {% if loop.first %}
+    <button class="pri" data-add data-icon="plus" aria-label="Add"></button>
+    {% endif %}
+    {% endfor %}
+  </nav>
+  <button id="btop" aria-label="Back to top" hidden>↑</button>
+</div>
+<template id="categories">
+  {% for slug, category in categories.items() %}
+  <option value="{{ slug }}" data-kind="{{ category.kind }}" data-label="{{ category.label }}"
+          data-emoji="{{ category.emoji }}"></option>
+  {% endfor %}
+</template>
+<section id="composer" class="hc-now" hidden>
+  <div class="eyebrow">Add a transaction</div>
+  <h2>Type it like you’d text it.</h2>
+  <form id="compose">
+    <label for="sentence">Type your transaction</label>
+    <div class="entry">
+      <textarea class="q" id="sentence" rows="2" required></textarea>
+      <button id="analyze" class="pri" disabled>Analyze</button>
+    </div>
+    <div id="examples"></div>
+  </form>
+  <form id="preview" hidden>
+    <div id="issues" role="status"></div>
+    <div id="cards"></div>
+    <div class="actions">
+      <button id="add" class="pri">Add to tracker</button>
+      <button id="discard" type="button">Discard</button>
+    </div>
+  </form>
+</section>
+<dialog id="modal" aria-labelledby="modal-title">
+  <div class="card modal-card">
+    <header></header>
+    <div class="modal-body"></div>
+  </div>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="/static/js/main.js"></script>
+{% endblock %}

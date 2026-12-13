@@ -1,0 +1,257 @@
+import {enqueue} from "./queue.js";
+import {api} from "./api.js";
+import {centavos, pesos, today} from "./format.js";
+import {toast} from "./toast.js";
+
+const examples = [
+  "spent 150 on lunch", "mom gave me 500 for allowance", "jeep fare 13 yesterday",
+  "paid 1,250 for electricity bill", "bought coffee 95 and paid 20 for jeep",
+  "nagbayad ako ng 25 sa jeep",
+];
+const sentence = document.querySelector("#sentence");
+const preview = document.querySelector("#preview");
+const cards = document.querySelector("#cards");
+const chips = document.querySelector("#examples");
+const analyze = document.querySelector("#analyze");
+const add = document.querySelector("#add");
+const discard = document.querySelector("#discard");
+const issues = document.querySelector("#issues");
+
+function field(title, control, flagged, hint = "Check this") {
+  const label = document.createElement("label");
+  label.className = "field";
+  label.textContent = title;
+  if (flagged) {
+    const note = document.createElement("small");
+    note.textContent = hint;
+    label.append(note);
+    label.classList.add("check");
+    control.addEventListener("input", () => {
+      label.classList.remove("check");
+      note.remove();
+    }, {once: true});
+  }
+  label.append(control);
+  return label;
+}
+
+function input(type, value) {
+  const control = document.createElement("input");
+  control.type = type;
+  control.value = value;
+  control.required = true;
+  return control;
+}
+
+function typePicker(item, index, update) {
+  const group = document.createElement("fieldset");
+  group.className = "seg";
+  const legend = document.createElement("legend");
+  legend.textContent = "Type";
+  const hint = document.createElement("small");
+  if (item.flags.type) {
+    group.classList.add("check");
+    hint.textContent = item.type === "unknown" ? "Choose one · Check this" : "Check this";
+    legend.append(hint);
+  }
+  group.append(legend);
+  for (const kind of ["income", "expense"]) {
+    const label = document.createElement("label");
+    const radio = input("radio", kind);
+    radio.name = "kind-" + index;
+    radio.checked = item.type === kind;
+    radio.addEventListener("change", () => {
+      item.type = kind;
+      group.classList.remove("check");
+      hint.remove();
+      update();
+    });
+    label.append(radio, kind === "income" ? "Income" : "Expense");
+    group.append(label);
+  }
+  return group;
+}
+
+function categories(select, item, options) {
+  select.replaceChildren();
+  for (const [slug, category] of options) {
+    if (item.type !== "unknown" && !["both", item.type].includes(category.kind)) continue;
+    const option = document.createElement("option");
+    option.value = slug;
+    option.textContent = category.emoji + " " + category.label;
+    select.append(option);
+  }
+  select.value = item.category;
+  if (!select.value) select.value = item.category = "general";
+}
+
+export function card(item, index, state, update) {
+  const box = document.createElement("article");
+  box.className = "preview-card";
+  const amount = input("text", pesos(item.amount_centavos));
+  amount.inputMode = "decimal";
+  amount.className = "amount";
+  const amountField = field("Amount", amount, item.flags.amount);
+  const prefix = document.createElement("span");
+  prefix.className = "peso";
+  prefix.textContent = "₱";
+  amountField.append(prefix);
+  const select = document.createElement("select");
+  const refresh = () => categories(select, item, state.categories);
+  refresh();
+  const type = typePicker(item, index, () => {
+    refresh();
+    update();
+  });
+  const date = input("date", item.occurred_on);
+  date.max = today();
+  const description = input("text", item.description);
+  description.maxLength = 200;
+  const detail = field("Description", description, false);
+  detail.classList.add("wide");
+  box.append(amountField, type, field("Category", select, item.flags.category),
+             field("Date", date, item.flags.date), detail);
+  box.addEventListener("input", () => {
+    item.amount_centavos = centavos(amount.value);
+    item.category = select.value;
+    item.occurred_on = date.value;
+    item.description = description.value.trim();
+    update();
+  });
+  if (index === "edit") return box;
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "quiet remove";
+  remove.textContent = "Remove";
+  remove.addEventListener("click", () => {
+    state.items.splice(state.items.indexOf(item), 1);
+    box.remove();
+    update();
+  });
+  box.append(remove);
+  return box;
+}
+
+export function setupComposer(state, saved) {
+  function update() {
+    analyze.disabled = state.busy || !sentence.value.trim();
+    discard.disabled = state.busy;
+    const count = state.items.length;
+    issues.textContent = [
+      ...state.notices,
+      ...(count > 10 ? ["Remove items to save up to 10 at a time."] : []),
+    ].join(" ");
+    add.hidden = !count;
+    add.textContent = count > 1 ? "Add " + count + " transactions" : "Add to tracker";
+    add.disabled = state.busy || !count || count > 10 || state.items.some(item =>
+      !item.amount_centavos || item.type === "unknown" || !item.description ||
+      !item.occurred_on || item.occurred_on > today());
+    for (const button of cards.querySelectorAll(".remove")) button.hidden = count < 2;
+  }
+
+  function reset() {
+    state.items = [];
+    cards.replaceChildren();
+    state.notices = [];
+    preview.hidden = true;
+    chips.hidden = false;
+    update();
+  }
+
+  function resize() {
+    sentence.rows = 2;
+    while (sentence.rows < 5 && sentence.scrollHeight > sentence.clientHeight + 1) sentence.rows++;
+  }
+
+  async function run(action) {
+    if (state.busy) return;
+    state.busy = true;
+    sentence.readOnly = true;
+    cards.inert = chips.inert = true;
+    update();
+    try {
+      await action();
+    } catch (error) {
+      toast(error.message, {variant: "bad"});
+    } finally {
+      state.busy = false;
+      sentence.readOnly = false;
+      cards.inert = chips.inert = false;
+      update();
+    }
+  }
+
+  sentence.placeholder = examples[Math.floor(Math.random() * examples.length)];
+  for (const example of examples.slice(0, 3)) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "sbtn";
+    button.textContent = example;
+    button.addEventListener("click", () => {
+      sentence.value = example;
+      sentence.focus();
+      resize();
+      update();
+    });
+    chips.append(button);
+  }
+  sentence.addEventListener("input", () => {
+    reset();
+    resize();
+  });
+  sentence.addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      if (!analyze.disabled) analyze.click();
+    }
+  });
+  document.querySelector("#compose").addEventListener("submit", event => {
+    event.preventDefault();
+    if (analyze.disabled) return;
+    run(async () => {
+      const result = await api("parse", "POST", {text: sentence.value, default_date: state.defaultDate});
+      reset();
+      chips.hidden = true;
+      preview.hidden = false;
+      state.items = result.items;
+      state.notices = result.issues.map(issue => issue.message);
+      state.items.forEach((item, index) => cards.append(card(item, index, state, update)));
+    });
+  });
+  discard.addEventListener("click", () => {
+    reset();
+    sentence.focus();
+  });
+  document.addEventListener("keydown", event => {
+    if (preview.hidden || !preview.checkVisibility() || state.busy || event.isComposing ||
+        document.querySelector("#modal[open]") && !preview.closest("dialog")) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      discard.click();
+    }
+    if (event.key === "Enter" && cards.contains(event.target) && !event.target.matches("button")) {
+      event.preventDefault();
+      if (!add.disabled) preview.requestSubmit(add);
+    }
+  });
+  preview.addEventListener("submit", event => {
+    event.preventDefault();
+    if (add.disabled) return;
+    run(async () => {
+      const items = state.items.map(({segment, flags, ...item}) => ({...item, raw_text: segment}));
+      const key = crypto.randomUUID();
+      const result = navigator.onLine ? await api("transactions", "POST", {items}, key) : null;
+      if (!result) await enqueue(items, key);
+      sentence.value = "";
+      reset();
+      resize();
+      sentence.focus();
+      if (result) saved(result.items);
+      else {
+        state.composer.closest("dialog[open]")?.close();
+        toast("Saved on this device. Check sync status.");
+      }
+    });
+  });
+  update();
+}

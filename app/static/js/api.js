@@ -1,0 +1,34 @@
+const token = document.querySelector('meta[name="csrf-token"]').content;
+
+export async function api(path, method = "GET", data, key) {
+  let response;
+  try {
+    response = await fetch("/api/" + path, {
+      method,
+      signal: key ? AbortSignal.timeout(15000) : undefined,
+      headers: {"Content-Type": "application/json", "X-CSRF-Token": token,
+        ...(key ? {"Idempotency-Key": key} : {})},
+      body: JSON.stringify(data),
+    });
+  } catch {
+    if (key) return null;
+    throw new Error("Couldn’t reach the server. Your text is still here, try again.");
+  }
+  if (key && [401, 403, 408, 429].includes(response.status)) return null;
+  if (key && response.status >= 500) return null;
+  if (response.status === 401) {
+    location.assign("/login");
+    throw new Error("Please log in again.");
+  }
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    if (key && response.ok) return null;
+    throw new Error("Unexpected response. Please try again.");
+  }
+  if (!response.ok) {
+    throw new Error(Object.values(result.error.fields ?? {})[0] ?? result.error.message);
+  }
+  return result;
+}
