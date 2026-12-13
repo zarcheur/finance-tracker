@@ -146,7 +146,21 @@ duplicates within one file. Compare monthly totals with the original sheet.
 The app's own CSV exports use ISO dates. Keep a PostgreSQL backup for full
 recovery, including sync receipts and deleted rows.
 
-### Future releases
+### Versioning and releases
+
+Use annotated Git tags in the form `vMAJOR.MINOR.PATCH`. Keep building on
+`development`. Tag each approved stable release on `v2` and keep published
+tags fixed. Use the short name **2.1** for the wallet release series.
+
+| Tag | Meaning |
+| --- | --- |
+| `v2.0.0` | Original Render and Neon release of Finance Tracker v2 |
+| `v2.1.0-alpha.1` | Wallet models, maintaining balance calculations and removal of transaction suggestions |
+| `v2.1.0-alpha.2` | Example of the next development milestone |
+| `v2.1.0` | Target for the completed wallet release |
+| `v2.1.1` | Example of a compatible bug fix |
+| `v2.2.0` | Example of a new compatible feature |
+| `v3.0.0` | Example of a breaking change |
 
 Preserve `master` for the original tracker. Test changes on a separate branch
 and merge reviewed releases into `v2`. If automatic deploys are enabled, each
