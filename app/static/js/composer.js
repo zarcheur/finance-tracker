@@ -11,7 +11,6 @@ const examples = [
 const sentence = document.querySelector("#sentence");
 const preview = document.querySelector("#preview");
 const cards = document.querySelector("#cards");
-const chips = document.querySelector("#examples");
 const analyze = document.querySelector("#analyze");
 const add = document.querySelector("#add");
 const discard = document.querySelector("#discard");
@@ -154,7 +153,6 @@ export function setupComposer(state, saved) {
     cards.replaceChildren();
     state.notices = [];
     preview.hidden = true;
-    chips.hidden = false;
     update();
   }
 
@@ -167,7 +165,7 @@ export function setupComposer(state, saved) {
     if (state.busy) return;
     state.busy = true;
     sentence.readOnly = true;
-    cards.inert = chips.inert = true;
+    cards.inert = true;
     update();
     try {
       await action();
@@ -176,25 +174,12 @@ export function setupComposer(state, saved) {
     } finally {
       state.busy = false;
       sentence.readOnly = false;
-      cards.inert = chips.inert = false;
+      cards.inert = false;
       update();
     }
   }
 
   sentence.placeholder = examples[Math.floor(Math.random() * examples.length)];
-  for (const example of examples.slice(0, 3)) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "sbtn";
-    button.textContent = example;
-    button.addEventListener("click", () => {
-      sentence.value = example;
-      sentence.focus();
-      resize();
-      update();
-    });
-    chips.append(button);
-  }
   sentence.addEventListener("input", () => {
     reset();
     resize();
@@ -211,7 +196,6 @@ export function setupComposer(state, saved) {
     run(async () => {
       const result = await api("parse", "POST", {text: sentence.value, default_date: state.defaultDate});
       reset();
-      chips.hidden = true;
       preview.hidden = false;
       state.items = result.items;
       state.notices = result.issues.map(issue => issue.message);

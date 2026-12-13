@@ -71,3 +71,34 @@ class SyncReceipt(db.Model):
     key: Mapped[str] = mapped_column(db.String(36), primary_key=True)
     digest: Mapped[str] = mapped_column(db.String(64))
     transaction_ids: Mapped[list[int]] = mapped_column(db.JSON)
+
+
+class Wallet(db.Model):
+    __tablename__ = "wallets"
+    __table_args__ = (
+        CheckConstraint("length(trim(name)) > 0"),
+        CheckConstraint("maintaining_centavos >= 0"),
+        CheckConstraint("low_balance_centavos IS NULL OR low_balance_centavos >= 0"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(db.String(80), unique=True)
+    kind: Mapped[str] = mapped_column(db.String(32))
+    icon: Mapped[str] = mapped_column(db.String(40))
+    color: Mapped[str] = mapped_column(db.String(40))
+    opening_centavos: Mapped[int] = mapped_column(db.BigInteger)
+    opening_date: Mapped[date]
+    maintaining_centavos: Mapped[int] = mapped_column(db.BigInteger, default=0)
+    low_balance_centavos: Mapped[int | None] = mapped_column(db.BigInteger)
+    is_savings: Mapped[bool] = mapped_column(default=False)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class WalletAssignment(db.Model):
+    """A missing assignment means Unassigned, including every legacy row."""
+
+    __tablename__ = "wallet_assignments"
+    transaction_id: Mapped[int] = mapped_column(db.ForeignKey("transactions.id"), primary_key=True)
+    wallet_id: Mapped[int] = mapped_column(db.ForeignKey("wallets.id"), index=True)
+    # Historical rows already included in the opening snapshot remain visible.
+    included_in_opening: Mapped[bool] = mapped_column(default=False)

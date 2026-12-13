@@ -341,3 +341,34 @@ def test_production_settings(monkeypatch: pytest.MonkeyPatch) -> None:
         config = settings()
         assert config["SQLALCHEMY_DATABASE_URI"] == "postgresql+psycopg://db.invalid/tracker?sslmode=require"
         assert config["SESSION_COOKIE_SECURE"] and config["SESSION_COOKIE_HTTPONLY"]
+
+
+def test_wallet_upgrade_preserves_history(app: Flask, client: FlaskClient) -> None:
+    from app.wallets import balance_for
+
+    old, same_day, new = save(client, dict(ITEM, occurred_on="2026-12-12"), ITEM, ITEM)
+    original = client.get(PATH).json
+    with app.app_context():
+        db = models.db
+        # Simulate a v2 database without wallet tables in the isolated test database.
+        models.WalletAssignment.__table__.drop(db.engine)
+        models.Wallet.__table__.drop(db.engine)
+        db.create_all()
+        db.create_all()
+        assert models.WalletAssignment.query.count() == 0
+        wallet = models.Wallet(name="BDO", kind="bank", icon="bank", color="blue",
+                               opening_centavos=10000, maintaining_centavos=3000,
+                               opening_date=date(2026, 12, 13))
+        db.session.add(wallet)
+        db.session.flush()
+        for row in (old, same_day, new):
+            db.session.add(models.WalletAssignment(transaction_id=row["id"], wallet_id=wallet.id,
+                                                  included_in_opening=row == same_day))
+        db.session.commit()
+        wallet_id = wallet.id
+        assert balance_for(wallet).available == 6990
+    assert client.get(PATH).json == original
+    client.delete(f"{PATH}/{new['id']}")
+    with app.app_context():
+        wallet = models.db.session.get(models.Wallet, wallet_id)
+        assert balance_for(wallet).available == 7000

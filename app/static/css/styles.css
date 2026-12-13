@@ -408,8 +408,6 @@ nav#nav a.on,.p-acc{background:var(--acc-soft)}
 #composer .pri{margin:0}
 #composer button,.actions button{min-height:44px;justify-content:center}
 #analyze{padding-inline:24px}
-#examples{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-#examples .sbtn{--sc:var(--acc);background:var(--card2);border-radius:24px}
 #preview,.edit,#cards{display:grid;gap:12px}
 #preview{margin-top:16px}
 #preview:has(#cards:empty){gap:4px}
@@ -495,8 +493,6 @@ nav#nav a.on,.p-acc{background:var(--acc-soft)}
 @media(max-width:640px){
   .entry{flex-direction:column;gap:8px}
   .preview-card{grid-template-columns:minmax(0,1fr);padding:12px}
-  #examples{gap:6px}
-  #examples .sbtn{flex:auto;padding:6px 8px;font-size:.8rem}
   #modal .modal-card:has(.preview-card){padding:12px}
   .category-line .amount{max-width:36vw;overflow-wrap:anywhere}
   #sentence{font-size:1rem}
