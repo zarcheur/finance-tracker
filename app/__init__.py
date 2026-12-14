@@ -1,4 +1,5 @@
 from flask import Flask
+from sqlalchemy import inspect
 
 from .config import settings
 from .extensions import db
@@ -17,5 +18,11 @@ def create_app(*, initialize_tables: bool = True) -> Flask:
     app.register_blueprint(api)
     if initialize_tables:
         with app.app_context():
+            schema = inspect(db.engine)
+            existing = set(schema.get_table_names()) & set(db.metadata.tables)
+            for name in existing:
+                columns = {c["name"]: c for c in schema.get_columns(name)}
+                if "owner_id" not in columns or columns["owner_id"]["nullable"]:
+                    raise RuntimeError("Legacy ledger detected. Run the owner migration into an empty database.")
             db.create_all()
     return app

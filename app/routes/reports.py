@@ -6,6 +6,7 @@ from flask import jsonify, request
 from sqlalchemy import case, func, select, literal_column
 
 from .. import models
+from ..ownership import owner_id
 from ..extensions import db
 from ..models import Movement, Transaction as Tx, Wallet, WalletAssignment as Link
 from .api import api, Invalid, month_bounds, month_details
@@ -70,7 +71,7 @@ def recently_deleted():
 
     table = Tx.__table__.c
     rows = select(table.id, table.description, table.occurred_on, table.amount_centavos,
-                  table.deleted_at).where(table.deleted_at.is_not(None),
+                  table.deleted_at).where(table.owner_id == owner_id(), table.deleted_at.is_not(None),
                   standalone(table.id, payment.expense_id), standalone(table.id, Movement.fee_id))
     moves = select(Movement.id, Movement.description, Movement.occurred_on, Movement.amount_centavos,
                    Movement.deleted_at).where(Movement.deleted_at.is_not(None),

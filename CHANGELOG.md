@@ -1,5 +1,11 @@
 # Finance Tracker releases
 
+## 2.4 · In development
+
+- Sign in with Google or email and password through Firebase for one approved owner.
+- Scope records, retry keys, exports and signed backups to the owner.
+- Copy a 2.3 ledger into a separate empty database with a [verified migration and rollback procedure](tools/firebase/MIGRATION.md).
+
 ## 2.3.0 · Personalized dashboard and transaction tools · 2026-12-14
 
 - Review projected funds after open payables, repeat income or expenses, filter by amount and see a personal greeting.

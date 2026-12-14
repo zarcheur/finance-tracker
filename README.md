@@ -1,10 +1,10 @@
-# Finance Tracker 2.3.0
+# Finance Tracker 2.4 · Development
 
 A single-owner tracker for Philippine pesos. Review natural-language entries,
 filter transactions, explore monthly insights and add transactions offline.
 The production app uses PostgreSQL. Demo records are never seeded on launch.
 
-For the optional development login, see [Firebase owner sign-in](tools/firebase/README.md).
+Before opening an existing 2.3 database, read the [owner migration guide](tools/firebase/MIGRATION.md). For development login, see [Firebase owner sign-in](tools/firebase/README.md).
 
 ## Repository guide
 

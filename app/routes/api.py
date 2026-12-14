@@ -170,7 +170,7 @@ def create() -> tuple[Response, int]:
             db.session.flush()
         except IntegrityError:
             db.session.rollback()
-            existing_receipt = db.session.get(SyncReceipt, key)
+            existing_receipt = db.session.scalar(select(SyncReceipt).where(SyncReceipt.key == key))
             if existing_receipt is None:
                 raise
             return replay(existing_receipt, digest)

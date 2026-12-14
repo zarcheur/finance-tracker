@@ -1,8 +1,8 @@
-# Owner sign-in · 2.4A development
+# Owner sign-in · 2.4B development
 
 Flask supports one owner. Do not use this build for public registration or
-point a development instance at production data. The existing ledger, browser
-offline queue and backups are still single-owner. Never change the owner UID
+point a development instance at production data. The server scopes records and backups to the verified owner. Browser
+offline entries and preferences still assume a single owner. See the [migration guide](MIGRATION.md). Never change the owner UID
 on an existing ledger to give someone else access.
 
 ## Run against an empty development database
@@ -60,7 +60,7 @@ verification and owner UID, then rotates CSRF state. The signed browser
 session expires at the earlier of token expiry and one hour. This phase has
 no server-side session revocation. A password reset or account disable
 may leave an existing app session usable until expiry. Per-device revocation
-and multi-user isolation are separate follow-up work.
+and multi-user browser isolation are separate follow-up work.
 
 ## Rebuild the bundled SDK
 

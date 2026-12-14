@@ -1,6 +1,7 @@
 from datetime import UTC, date, datetime
 
 from flask import current_app
+from .ownership import Owned
 from sqlalchemy import CheckConstraint, DateTime, Text, event
 from sqlalchemy.orm import Mapper, Mapped, ORMExecuteState, mapped_column, with_loader_criteria
 from sqlalchemy.engine import Connection
@@ -17,9 +18,10 @@ def today() -> date:
     return datetime.now(current_app.config["TIMEZONE"]).date()
 
 
-class Transaction(db.Model):
+class Transaction(Owned, db.Model):
     __tablename__ = "transactions"
     __table_args__ = (
+        db.UniqueConstraint("owner_id", "id"),
         CheckConstraint("amount_centavos > 0"),
         CheckConstraint("type IN ('income', 'expense')"),
         CheckConstraint("length(description) BETWEEN 1 AND 200"),
@@ -64,25 +66,28 @@ def exclude_deleted(state: ORMExecuteState) -> None:
         )
 
 
-class SyncReceipt(db.Model):
+class SyncReceipt(Owned, db.Model):
     """Committed atomically with a create request, including across worker retries."""
 
     __tablename__ = "sync_receipts"
+    owner_id: Mapped[str] = mapped_column(db.String(64), primary_key=True)
     key: Mapped[str] = mapped_column(db.String(36), primary_key=True)
     digest: Mapped[str] = mapped_column(db.String(64))
     transaction_ids: Mapped[list[int]] = mapped_column(db.JSON)
 
 
-class Wallet(db.Model):
+class Wallet(Owned, db.Model):
     __tablename__ = "wallets"
     __table_args__ = (
+        db.UniqueConstraint("owner_id", "id"),
+        db.UniqueConstraint("owner_id", "name"),
         CheckConstraint("length(trim(name)) > 0"),
         CheckConstraint("maintaining_centavos >= 0"),
         CheckConstraint("low_balance_centavos IS NULL OR low_balance_centavos >= 0"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(db.String(80), unique=True)
+    name: Mapped[str] = mapped_column(db.String(80))
     kind: Mapped[str] = mapped_column(db.String(32))
     icon: Mapped[str] = mapped_column(db.String(40))
     color: Mapped[str] = mapped_column(db.String(40))
@@ -94,49 +99,66 @@ class Wallet(db.Model):
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
-class WalletAssignment(db.Model):
+class WalletAssignment(Owned, db.Model):
     """A missing assignment means Unassigned, including every legacy row."""
 
     __tablename__ = "wallet_assignments"
-    transaction_id: Mapped[int] = mapped_column(db.ForeignKey("transactions.id"), primary_key=True)
-    wallet_id: Mapped[int] = mapped_column(db.ForeignKey("wallets.id"), index=True)
+    __table_args__ = (
+        db.ForeignKeyConstraint(["owner_id", "transaction_id"], ["transactions.owner_id", "transactions.id"]),
+        db.ForeignKeyConstraint(["owner_id", "wallet_id"], ["wallets.owner_id", "wallets.id"]),
+    )
+    transaction_id: Mapped[int] = mapped_column(primary_key=True)
+    wallet_id: Mapped[int] = mapped_column(index=True)
     # Historical rows already included in the opening snapshot remain visible.
     included_in_opening: Mapped[bool] = mapped_column(default=False)
 
 
-class WalletProfile(db.Model):
-    """Add preferences without altering existing wallet or transaction tables."""
+class WalletProfile(Owned, db.Model):
+    """Aliases and default wallet selection within a ledger."""
     __tablename__ = "wallet_profiles"
-    wallet_id: Mapped[int] = mapped_column(db.ForeignKey("wallets.id"), primary_key=True)
+    __table_args__ = (
+        db.UniqueConstraint("owner_id", "default_slot"),
+        db.ForeignKeyConstraint(["owner_id", "wallet_id"], ["wallets.owner_id", "wallets.id"]),
+    )
+    wallet_id: Mapped[int] = mapped_column(primary_key=True)
     aliases: Mapped[list[str]] = mapped_column(db.JSON, default=list)
     restricted: Mapped[bool] = mapped_column(default=False)
-    # A unique nullable slot allows one default across all wallets.
-    default_slot: Mapped[int | None] = mapped_column(unique=True)
+    # A unique nullable slot allows one default per owner.
+    default_slot: Mapped[int | None]
 
 
-class Movement(db.Model):
+class Movement(Owned, db.Model):
     """One atomic transfer or a signed correction (no target)."""
     __tablename__ = "wallet_movements"
     __table_args__ = (
+        db.UniqueConstraint("owner_id", "id"),
+        db.UniqueConstraint("owner_id", "request_key"),
+        db.ForeignKeyConstraint(["owner_id", "source_id"], ["wallets.owner_id", "wallets.id"]),
+        db.ForeignKeyConstraint(["owner_id", "target_id"], ["wallets.owner_id", "wallets.id"]),
+        db.ForeignKeyConstraint(["owner_id", "fee_id"], ["transactions.owner_id", "transactions.id"]),
         CheckConstraint("target_id IS NULL OR (target_id <> source_id AND amount_centavos > 0)"),
         CheckConstraint("amount_centavos <> 0"),
     )
     id: Mapped[int] = mapped_column(primary_key=True)
-    source_id: Mapped[int] = mapped_column(db.ForeignKey("wallets.id"), index=True)
-    target_id: Mapped[int | None] = mapped_column(db.ForeignKey("wallets.id"), index=True)
+    source_id: Mapped[int] = mapped_column(index=True)
+    target_id: Mapped[int | None] = mapped_column(index=True)
     amount_centavos: Mapped[int] = mapped_column(db.BigInteger)
-    fee_id: Mapped[int | None] = mapped_column(db.ForeignKey("transactions.id"), unique=True)
+    fee_id: Mapped[int | None] = mapped_column(unique=True)
     occurred_on: Mapped[date] = mapped_column(index=True)
     description: Mapped[str] = mapped_column(db.String(200))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    request_key: Mapped[str | None] = mapped_column(db.String(36), unique=True)
+    request_key: Mapped[str | None] = mapped_column(db.String(36))
     digest: Mapped[str | None] = mapped_column(db.String(64))
 
 
-class Payable(db.Model):
+class Payable(Owned, db.Model):
     __tablename__ = "payables"
-    __table_args__ = (CheckConstraint("amount_centavos > 0"),)
+    __table_args__ = (
+        db.UniqueConstraint("owner_id", "id"),
+        db.ForeignKeyConstraint(["owner_id", "previous_id"], ["payables.owner_id", "payables.id"]),
+        CheckConstraint("amount_centavos > 0"),
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(db.String(80))
     payee: Mapped[str] = mapped_column(db.String(100), default="")
@@ -148,29 +170,40 @@ class Payable(db.Model):
     frequency: Mapped[str] = mapped_column(db.String(12), default="once")
     end_on: Mapped[date | None]
     anchor: Mapped[int]
-    previous_id: Mapped[int | None] = mapped_column(db.ForeignKey("payables.id"), unique=True)
+    previous_id: Mapped[int | None] = mapped_column(unique=True)
     cancelled: Mapped[bool] = mapped_column(default=False)
     version: Mapped[int] = mapped_column(default=1)
     __mapper_args__ = {"version_id_col": version}
 
 
-class Allocation(db.Model):
+class Allocation(Owned, db.Model):
     __tablename__ = "allocations"
-    __table_args__ = (CheckConstraint("amount_centavos > 0"),)
-    payable_id: Mapped[int] = mapped_column(db.ForeignKey("payables.id"), primary_key=True)
-    wallet_id: Mapped[int] = mapped_column(db.ForeignKey("wallets.id"), primary_key=True, index=True)
+    __table_args__ = (
+        db.ForeignKeyConstraint(["owner_id", "payable_id"], ["payables.owner_id", "payables.id"]),
+        db.ForeignKeyConstraint(["owner_id", "wallet_id"], ["wallets.owner_id", "wallets.id"]),
+        CheckConstraint("amount_centavos > 0"),
+    )
+    payable_id: Mapped[int] = mapped_column(primary_key=True)
+    wallet_id: Mapped[int] = mapped_column(primary_key=True, index=True)
     amount_centavos: Mapped[int]
 
 
-class Payment(db.Model):
+class Payment(Owned, db.Model):
     __tablename__ = "payments"
-    __table_args__ = (CheckConstraint("amount_centavos > 0 AND charges >= 0"),)
+    __table_args__ = (
+        db.UniqueConstraint("owner_id", "id"),
+        db.ForeignKeyConstraint(["owner_id", "payable_id"], ["payables.owner_id", "payables.id"]),
+        db.ForeignKeyConstraint(["owner_id", "wallet_id"], ["wallets.owner_id", "wallets.id"]),
+        db.ForeignKeyConstraint(["owner_id", "expense_id"], ["transactions.owner_id", "transactions.id"]),
+        db.ForeignKeyConstraint(["owner_id", "principal_id"], ["wallet_movements.owner_id", "wallet_movements.id"]),
+        CheckConstraint("amount_centavos > 0 AND charges >= 0"),
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
-    payable_id: Mapped[int] = mapped_column(db.ForeignKey("payables.id"), index=True)
-    wallet_id: Mapped[int] = mapped_column(db.ForeignKey("wallets.id"))
+    payable_id: Mapped[int] = mapped_column(index=True)
+    wallet_id: Mapped[int] = mapped_column()
     amount_centavos: Mapped[int]
     charges: Mapped[int]
     occurred_on: Mapped[date]
-    expense_id: Mapped[int | None] = mapped_column(db.ForeignKey("transactions.id"), unique=True)
-    principal_id: Mapped[int | None] = mapped_column(db.ForeignKey("wallet_movements.id"), unique=True)
+    expense_id: Mapped[int | None] = mapped_column(unique=True)
+    principal_id: Mapped[int | None] = mapped_column(unique=True)
     reversed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

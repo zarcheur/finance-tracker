@@ -99,7 +99,7 @@ function backup() {
   download.href="/api/backup";
   download.download="finance-ledger.json";
   form.append(download,el("p","wide","Keep this file private. It contains your financial records, including deleted entries. Browser preferences and pending entries are excluded."),
-    el("h3","wide","Restore a backup"),el("p","wide","This replaces the entire ledger. Download a current copy and finish syncing on all devices first. Only signed backups made with this installation’s current secret key are accepted."));
+    el("h3","wide","Restore a backup"),el("p","wide","This replaces your ledger. Sync all devices and download a current copy first. Use a backup from version 2.4 or later signed for your account with the current secret key."));
   const file=field(form,"Backup file",el("input"));
   file.type="file";
   file.accept=".json";
