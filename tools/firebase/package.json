@@ -1,0 +1,9 @@
+{
+  "name": "finance-tracker-auth-bundle",
+  "private": true,
+  "scripts": {
+    "build": "esbuild sdk.js --bundle --format=esm --minify --legal-comments=inline --outfile=../../app/static/vendor/firebase-13.5.0.js"
+  },
+  "dependencies": {"firebase": "13.5.0"},
+  "devDependencies": {"esbuild": "0.28.2"}
+}

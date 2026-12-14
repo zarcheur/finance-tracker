@@ -4,20 +4,25 @@ from flask import (
 )
 
 from ..categories import CATEGORIES
-from ..security import csrf_token
+from ..security import authenticated, csrf_token
+from ..firebase import exchange
 
 pages = Blueprint("pages", __name__)
 
 
 @pages.get("/")
 def home() -> Response:
-    if not session.get("logged_in"):
+    if not authenticated():
         return redirect(url_for("pages.login"))
     return make_response(render_template("index.html", categories=CATEGORIES))
 
 
 @pages.route("/login", methods=["GET", "POST"])
 def login() -> Response:
+    if current_app.config["FIREBASE_WEB"]:
+        if request.method == "POST":
+            return exchange()
+        return make_response(render_template("firebase_login.html", web=current_app.config["FIREBASE_WEB"]))
     if request.method == "GET":
         return make_response(render_template("login.html"))
     throttle = current_app.extensions["login_throttle"]

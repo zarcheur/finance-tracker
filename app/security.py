@@ -2,7 +2,7 @@ import hmac
 import logging
 import secrets
 from threading import Lock
-from time import monotonic
+from time import monotonic, time
 
 from flask import Flask, Response, current_app, g, jsonify, request, session
 from werkzeug.exceptions import HTTPException
@@ -55,9 +55,18 @@ def error(status: int, code: str, message: str) -> Response:
     return response
 
 
+def authenticated() -> bool:
+    web = current_app.config["FIREBASE_WEB"]
+    if not web:
+        return session.get("logged_in") is True
+    return (session.get("owner") == current_app.config["FIREBASE_OWNER_UID"]
+            and session.get("project") == web["projectId"]
+            and session.get("expires", 0) > time())
+
+
 def protect() -> Response | None:
     g.started = monotonic()
-    if is_api() and not session.get("logged_in"):
+    if is_api() and not authenticated():
         return error(401, "unauthorized", "Login required.")
     if request.method in {"POST", "PATCH", "DELETE"}:
         token = request.headers.get("X-CSRF-Token")
@@ -72,11 +81,20 @@ def protect() -> Response | None:
 def secure(response: Response) -> Response:
     headers = response.headers
     headers["Content-Security-Policy"] = CSP
+    web = current_app.config["FIREBASE_WEB"]
+    if web and request.endpoint == "pages.login" and response.mimetype == "text/html":
+        domain = "https://" + web["authDomain"]
+        headers["Content-Security-Policy"] = (
+            CSP.replace("script-src 'self'", "script-src 'self' https://apis.google.com")
+            .replace("connect-src 'self'", "connect-src 'self' https://identitytoolkit.googleapis.com "
+                     "https://securetoken.googleapis.com https://apis.google.com " + domain)
+            + "; frame-src " + domain
+        )
     headers["X-Content-Type-Options"] = "nosniff"
     headers["Referrer-Policy"] = "no-referrer"
     if current_app.config["APP_ENV"] == "production":
         headers["Strict-Transport-Security"] = "max-age=31536000"
-    if response.mimetype == "text/html" or is_api():
+    if response.mimetype == "text/html" or is_api() or request.endpoint == "pages.login":
         headers["Cache-Control"] = "no-store"
     current_app.logger.info(
         "%s %s %d %.3fs", request.method, request.path, response.status_code,

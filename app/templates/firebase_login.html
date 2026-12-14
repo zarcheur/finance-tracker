@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block page %}
+<link rel="stylesheet" href="/static/css/firebase-login.css">
+<main class="auth-shell">
+  <div class="auth-art">
+    <div><span id="mark"></span> Finance Tracker</div>
+    <small>Private workspace · Owner access only</small>
+  </div>
+  <section class="auth-panel">
+    <button id="bt" type="button" aria-label="Switch theme"></button>
+    <h1>Welcome back</h1>
+    <p>Sign in to your private ledger.</p>
+    <form id="sign-in" method="post" data-web="{{ web|tojson|forceescape }}">
+      <button id="google" type="button" disabled><img src="/static/google.svg" width="20" height="20" alt="">Continue with Google</button>
+      <div class="auth-rule">or sign in with email</div>
+      <label for="email">Email address</label>
+      <input class="q" id="email" type="email" autocomplete="username" required>
+      <label for="password">Password</label>
+      <div class="auth-password">
+        <input class="q" id="password" type="password" autocomplete="current-password" required>
+        <button type="button" id="reveal" aria-label="Show password"></button>
+      </div>
+      <button type="button" id="forgot" disabled>Forgot password?</button>
+      <button class="pri" id="submit" disabled>Sign in</button>
+    </form>
+    <div id="link-options" hidden>
+      <p>Link your own Google account to use both sign-in methods. Only choose an account you control.</p>
+      <button id="link" class="pri">Link Google account</button>
+      <button id="skip">Continue without linking</button>
+    </div>
+    <p role="status" id="message">Loading secure sign-in…</p>
+    <button id="verify" hidden>Send verification email</button>
+  </section>
+</main>
+<script type="module" src="/static/js/firebase-login.js"></script>
+{% endblock %}

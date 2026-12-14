@@ -16,7 +16,20 @@ def settings() -> dict[str, object]:
     if not re.fullmatch(r"(?:[a-fA-F0-9]{2}){32,}", key):
         raise ValueError("SECRET_KEY must contain at least 32 hex-encoded bytes")
     password_hash = os.getenv("APP_PASSWORD_HASH", "")
-    if password_hash.count("$") != 2:
+    mode = os.getenv("AUTH_MODE", "password")
+    if mode not in {"password", "firebase"}:
+        raise ValueError("Invalid AUTH_MODE")
+    owner = os.getenv("FIREBASE_OWNER_UID", "").strip()
+    web = None
+    if mode == "firebase":
+        project = os.getenv("FIREBASE_PROJECT_ID", "")
+        web = dict(projectId=project, authDomain=os.getenv("FIREBASE_AUTH_DOMAIN"),
+                   apiKey=os.getenv("FIREBASE_API_KEY"), appId=os.getenv("FIREBASE_APP_ID"))
+        if (not re.fullmatch(r"[a-z][a-z0-9-]{4,28}[a-z0-9]", project)
+                or web["authDomain"] != project + ".firebaseapp.com"
+                or not all(web.values()) or not 1 <= len(owner) <= 128):
+            raise ValueError("Incomplete or invalid Firebase owner configuration")
+    elif password_hash.count("$") != 2:
         raise ValueError("Set APP_PASSWORD_HASH to a Werkzeug password hash")
     url = os.getenv("DATABASE_URL", "")
     url = re.sub(r"^postgres(?:ql)?://", "postgresql+psycopg://", url)
@@ -24,6 +37,8 @@ def settings() -> dict[str, object]:
         raise ValueError("Production requires a PostgreSQL DATABASE_URL")
     return {
         "APP_ENV": env,
+        "FIREBASE_WEB": web,
+        "FIREBASE_OWNER_UID": owner,
         "SECRET_KEY": key,
         "APP_PASSWORD_HASH": password_hash,
         "TIMEZONE": ZoneInfo(os.getenv("TIMEZONE", "Asia/Manila")),

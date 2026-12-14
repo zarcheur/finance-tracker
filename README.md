@@ -4,6 +4,8 @@ A single-owner tracker for Philippine pesos. Review natural-language entries,
 filter transactions, explore monthly insights and add transactions offline.
 The production app uses PostgreSQL. Demo records are never seeded on launch.
 
+For the optional development login, see [Firebase owner sign-in](tools/firebase/README.md).
+
 ## Repository guide
 
 | Branch | Purpose |
