@@ -1,7 +1,14 @@
 const currency = new Intl.NumberFormat("en-PH", {style: "currency", currency: "PHP"});
 const timeZone = "Asia/Manila";
 
+// Display-only masking. Editable peso fields continue to use pesos().
+let hidden = false;
+export function maskAmounts(value) {
+  hidden = Boolean(value);
+}
+
 export function money(item) {
+  if (hidden) return "••••";
   return (item.type === "income" ? "+" : "−") + currency.format(item.amount_centavos / 100);
 }
 
@@ -93,6 +100,7 @@ export function shortMonth(month) {
 }
 
 export function amount(cents) {
+  if (hidden) return "••••";
   return currency.format(cents / 100);
 }
 
@@ -101,6 +109,7 @@ export function percent(part, total) {
 }
 
 export function axisAmount(cents) {
+  if (hidden) return "••••";
   return new Intl.NumberFormat("en-PH", {currency: "PHP", style: "currency",
     notation: "compact", maximumFractionDigits: 2}).format(cents / 100);
 }
@@ -115,5 +124,6 @@ export function monthName(month) {
 }
 
 export function signed(cents) {
+  if (hidden) return "••••";
   return (cents < 0 || Object.is(cents, -0) ? "−" : "+") + amount(Math.abs(cents));
 }

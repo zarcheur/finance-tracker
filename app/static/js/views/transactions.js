@@ -2,7 +2,7 @@ import {prefs,persist,button} from "../preferences.js";
 import {openModal} from "../modal.js";
 import {toast} from "../toast.js";
 import {walletName} from "../wallet-data.js";
-import {amount} from "../format.js";
+import {amount, centavos, formatPesoInput} from "../format.js";
 import {api} from "../api.js";
 import {dayLabel, money, signed} from "../format.js";
 import {badge, edit, el, rowFocus} from "../transaction-ui.js";
@@ -55,15 +55,38 @@ function filters(state, list) {
   day.textContent = list.day ? dayLabel(list.day) + " ×" : "";
   list.resetDay = () => { list.day = ""; day.hidden = true; };
   day.onclick = () => { list.resetDay(); update(); };
+  const range = el("div", "amount-range");
+  const error = el("small", "bad");
+  error.setAttribute("role", "alert");
+  const bounds = ["Minimum", "Maximum"].map(label => {
+    const field = el("input", "q");
+    field.placeholder = label + " ₱";
+    field.setAttribute("aria-label", label + " amount in pesos");
+    formatPesoInput(field);
+    field.oninput = () => update(250);
+    range.append(field);
+    return field;
+  });
+  range.append(error);
   const clear = action("Clear", () => {
     list.resetDay();
     list.wallet = wallet.value = category.value = search.value = "";
     list.kind = "";
+    bounds.forEach(field => field.value = "");
     search.focus();
     update();
   });
   list.clearButton = clear;
   function update(delay = 0) {
+    const values = bounds.map(field => {
+      const text = field.value.trim();
+      if (!text) return null;
+      return centavos(text) || (/^0+(?:\.0{0,2})?$/.test(text) ? 0 : NaN);
+    });
+    [list.min, list.max] = values;
+    list.error = values.some(Number.isNaN) ? "Enter a valid amount up to ₱10,000,000." :
+      list.max !== null && list.min > list.max ? "Maximum must be at least the minimum." : "";
+    error.textContent = list.error;
     list.query = search.value.trim();
     list.category = category.value;
     clear.hidden = !list.filtered();
@@ -90,7 +113,7 @@ function filters(state, list) {
     if (category.value && ["transfer", "adjustment"].includes(list.kind)) list.kind = "";
     update();
   });
-  bar.append(day, search, wallet, types, category, clear);
+  bar.append(day, search, wallet, types, category, range, clear);
   bar.addEventListener("focusin", event => {
     const bounds = bar.getBoundingClientRect();
     const target = event.target.getBoundingClientRect();
@@ -223,7 +246,7 @@ export function transactions(state) {
   const footer = el("div", "tx-footer");
   const list = {
     kind: "", query: "", category: "", revision: 0, month: state.month, limit: PAGE,
-    filtered() { return Boolean(this.day || this.wallet || this.kind || this.query || this.category); },
+    filtered() { return Boolean(this.min != null || this.max != null || this.day || this.wallet || this.kind || this.query || this.category); },
     dispose() {
       clearTimeout(this.timer);
       this.revision++;
@@ -260,6 +283,15 @@ export function transactions(state) {
       list.clearButton.hidden = !list.filtered();
     }
     const params = new URLSearchParams({month: list.month, include_moves: "1"});
+    if (list.error) {
+      results.replaceChildren();
+      results.removeAttribute("aria-busy");
+      summary.textContent = "";
+      list.rows = [];
+      return;
+    }
+    if (list.min !== null) params.set("min_centavos", list.min);
+    if (list.max !== null) params.set("max_centavos", list.max);
     if (list.day) params.set("day", list.day);
     if (list.wallet) params.set("wallet", list.wallet);
     if (list.query) params.set("q", list.query);

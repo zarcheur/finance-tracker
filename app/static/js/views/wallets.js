@@ -10,11 +10,10 @@ import {toast} from "../toast.js";
 
 
 function show(state, cents) {
-  return state.masked || prefs.walletAmountsHidden ? "••••" : amount(cents);
+  return prefs.walletAmountsHidden ? "••••" : amount(cents);
 }
 
 function history(state, w) {
-  if (state.masked) return toast("Show balances first.");
   const body=el("div","wallet-history");
   body.append(el("p","",show(state,w.current)+" balance · "+show(state,w.available)+" available"),
     action("Filter transactions by wallet",()=>{
@@ -65,7 +64,7 @@ document.addEventListener("click", event => {
 function tile(state, w) {
   const card = el("article", "wallet-tile");
   const head = el("div", "wallet-line");
-  head.append(el("span", "wallet-icon" + (state.masked ? "" : w.today_net > 0 ? " surplus" : w.today_net < 0 ? " deficit" : ""), w.icon), el("strong", "", w.name));
+  head.append(el("span", "wallet-icon" + (w.today_net > 0 ? " surplus" : w.today_net < 0 ? " deficit" : ""), w.icon), el("strong", "", w.name));
   if (w.default) head.append(el("small", "wallet-tag", "Default"));
   head.append(walletMenu(state, w));
   const subtitle = el("small", "muted", kinds[w.kind] + " · " + groups[w.classification]);
@@ -74,7 +73,7 @@ function tile(state, w) {
     w.low_balance_centavos !== null && w.current <= w.low_balance_centavos ? "Low balance" : "";
   if (status) card.append(el("small", "bad", status));
   if (w.classification === "liquid") {
-    if (!state.masked && w.current > 0) {
+    if (w.current > 0) {
       const meter = el("progress");
       meter.max = 1;
       meter.value = w.available / w.current;
@@ -123,11 +122,11 @@ function insights(state, data) {
     const line = el("div", "wallet-insight");
     const part = sum && !w.archived ? percent(Math.max(0, w.current), sum) : "0%";
     const meter = el("div", "wallet-meter");
-    meter.style.setProperty("--share", state.masked ? "0%" : part);
+    meter.style.setProperty("--share", part);
     line.append(el("strong", "", w.icon + " " + w.name), meter,
-      el("small", "", w.archived ? "Archived" : state.masked ? "••••" : part + " of funds"),
+      el("small", "", w.archived ? "Archived" : part + " of funds"),
       el("small", "", w.payments + " payments · " + show(state, w.spent)),
-      el("small", "muted", state.masked || prefs.walletAmountsHidden ? "••••" : signed(w.spent - w.previous) + " vs prior"));
+      el("small", "muted", prefs.walletAmountsHidden ? "••••" : signed(w.spent - w.previous) + " vs prior"));
     section.append(line);
   }
   section.append(el("p", "muted", "Transfer fees this month · " + show(state, data.fees)));

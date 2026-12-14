@@ -1,4 +1,5 @@
-import {privacyButton} from "./wallet-data.js";
+import {amountToggle, prefs} from "./preferences.js";
+import {maskAmounts} from "./format.js";
 import {monthLabel, shortMonth, today} from "./format.js";
 import {transactions} from "./views/transactions.js";
 import {refreshWallets} from "./views/wallets.js";
@@ -45,20 +46,23 @@ export function route(state) {
 
   const view = document.querySelector("#view");
   view.classList.remove("anim-in");
-  // These views have their own amount-only control. Always allow exiting full privacy.
-  if (state.masked || !["#/wallets", "#/payables"].includes(state.route)) {
-    const privacy = privacyButton(state,()=>route(state));
-    privacy.id="overview-privacy";
-    document.querySelector(".top").append(privacy);
+  const section = title.toLowerCase();
+  const top = document.querySelector(".top");
+  function updatePrivacy() {
+    maskAmounts(prefs[section + "AmountsHidden"]);
+    const eye = amountToggle(section, top, () => {
+      updatePrivacy();
+      state.refresh();
+    });
+    eye.id = "overview-privacy";
+    top.querySelector("#overview-privacy")?.remove();
+    top.append(eye);
   }
+  if (["#/wallets", "#/payables"].includes(state.route)) maskAmounts(false);
+  else updatePrivacy();
+  state.greet();
   state.request++;
   state.chartRevision=(state.chartRevision||0)+1;
-  document.querySelector("#composer").hidden=state.masked;
-  if (state.masked) {
-    view.replaceChildren("Privacy mode · Use the eye button to show your finances.");
-    updateMonth(state);
-    return;
-  }
   view.replaceChildren(render(state));
   if (state.route === "#/wallets") {
     const panel = document.createElement("section");

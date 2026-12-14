@@ -1,6 +1,6 @@
 import {confirmBalances} from "./wallet-data.js";
 import {transferForm, adjustment} from "./wallet-forms.js";
-import {api} from "./api.js";
+import {api, confirmNew} from "./api.js";
 import {card} from "./composer.js";
 import {today} from "./format.js";
 import {openModal} from "./modal.js";
@@ -20,7 +20,7 @@ export function badge(category, emoji) {
   return node;
 }
 
-export function edit(state, item) {
+export function edit(state, item, repeating = false) {
   if (item.payable_id) {
     state.focusPayable = item.payable_id;
     state.showPaymentHistory = true;
@@ -31,6 +31,11 @@ export function edit(state, item) {
   if (item.type === "adjustment") return adjustment(state, item);
   const {id, created_at, ...fields} = item;
   const draft = {...fields, flags: {}};
+  if (repeating) {
+    draft.occurred_on = today();
+    draft.included_in_opening = false;
+    if (state.wallets.some(w => w.id === draft.wallet_id && w.archived)) draft.wallet_id = null;
+  }
   const path = "transactions/" + id;
   const form = el("form", "edit");
   const actions = el("div", "actions");
@@ -38,19 +43,39 @@ export function edit(state, item) {
   const cancel = el("button", "", "Cancel");
   const remove = el("button", "bad", "Delete");
   cancel.type = remove.type = "button";
-  actions.append(remove, cancel, save);
-  form.append(card(draft, "edit", state, () => {
+  if (repeating) save.textContent = "Add transaction";
+  else {
+    const repeat = el("button", "", "Repeat");
+    repeat.type = "button";
+    repeat.onclick = () => edit(state, item, true);
+    actions.append(remove, repeat);
+  }
+  actions.append(cancel, save);
+  form.append(card(draft, repeating ? "repeat" : "edit", state, () => {
     save.disabled = !draft.amount_centavos || !draft.description ||
       !draft.occurred_on || draft.occurred_on > today();
   }), actions);
-  const modal = openModal("Edit transaction", form);
+  const modal = openModal(repeating ? "Repeat transaction" : "Edit transaction", form);
   cancel.addEventListener("click", () => modal.close());
+  const repeatKey = repeating ? crypto.randomUUID() : null;
   async function submit(deleting) {
     if (form.inert) return;
-    if (!confirmBalances(state, deleting ? [] : [draft], item)) return;
+    if (!confirmBalances(state, deleting ? [] : [draft], repeating ? null : item)) return;
     form.inert = true;
     try {
       const {flags, ...data} = draft;
+      if (repeating) {
+        if (!await confirmNew([data])) {
+          form.inert = false;
+          return;
+        }
+        const result = await api("transactions", "POST", {items:[data]}, repeatKey);
+        if (!result) throw Error("Save could not be confirmed. Retry this draft when connected.");
+        if (modal.contains(form)) modal.close();
+        state.refresh(result.items.map(row => row.id));
+        toast("Transaction added");
+        return;
+      }
       await api(path, deleting ? "DELETE" : "PATCH", deleting ? undefined : data);
       if (deleting) {
         toast("Deleted", {Undo: async () => {

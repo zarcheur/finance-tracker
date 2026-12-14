@@ -951,7 +951,7 @@ nav a.due-alert::after{content:"";position:absolute;width:8px;height:8px;border-
 .spendable>b{grid-column:1/-1;font-size:.84rem}
 @media(max-width:820px){
   .history .sbar input{flex-basis:100%}
-  .history .sbar .seg button{flex:1;justify-content:center}
+  .history .sbar .seg button{flex:1 1 28%;justify-content:center;padding-inline:4px}
   .history .sbar select{flex-basis:100%}
   #app .top:has(#offline:not([hidden])){flex-wrap:wrap}
 }
@@ -1042,4 +1042,16 @@ body.compact .tx-row{min-height:40px;padding-block:6px}
  .wallet-header .amount-toggle{justify-self:end}
  .wallet-header h2{font-size:1.1rem;margin:0}
  .wallet-header .pri:only-of-type,.wallet-header .pri:last-child{grid-column:1/-1}
+}
+
+.greeting{display:block;color:var(--mut);overflow-wrap:anywhere;margin-top:6px}
+.history .amount-range{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;flex:1 1 245px;min-width:0}
+.history .amount-range input{width:100%;min-width:0}
+.amount-range small{grid-column:1/-1}
+.amount-range small:empty{display:none}
+.pay-summary{grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:12px}
+.pay-summary b{overflow-wrap:anywhere}
+@media(max-width:600px){
+  .pay-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pay-summary b{font-size:1rem}
 }

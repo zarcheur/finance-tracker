@@ -248,10 +248,6 @@ export async function refreshInsights(state) {
   const root = state.insights;
   const month = state.month;
   const request = ++state.request;
-  if (state.masked) {
-    root.replaceChildren(el("p","muted","Insights hidden. Show balances to continue."));
-    return;
-  }
   const range = period(month);
   const from = range.start < "0001-01-01" ? "0001-01-01" : range.start;
   const count = month < "0001-06" ? Number(month.slice(-2)) : 6;
@@ -263,10 +259,10 @@ export async function refreshInsights(state) {
       api("daily?from=" + from + "&to=" + range.last), api("summary?month="+month),
     ]);
     if (request !== state.request) return;
-    const accounts = await state.walletReady;
+    const [accounts, bills] = await Promise.all([state.walletReady, state.payReady]);
     if (request !== state.request) return;
     const days = new Map(activity.items.map(row => [row.date, row]));
-    root.replaceChildren(periodBar(state), dates(summary), accounts ? metrics(summary, accounts) : el("p","wide","Wallet balances unavailable."), story(state,summary),
+    root.replaceChildren(periodBar(state), dates(summary), accounts ? metrics(summary, accounts, bills) : el("p","wide","Wallet balances unavailable."), story(state,summary),
       historyChart(state,summary), heatmap(state,summary), categories(state,summary,showPeriod), topRows(state,summary,true),
       daily(state,summary,showPeriod,true), comparison(state,summary),
       el("h2","wide","Monthly and long-term trends"), weekly(monthly), calendar(state, range, days),

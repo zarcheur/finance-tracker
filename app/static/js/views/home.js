@@ -1,3 +1,4 @@
+import {projectedBalance} from "../wallet-data.js";
 import {upcoming} from "./payables.js";
 import {categories, daily, flow, panel} from "./dashboard.js";
 import {api} from "../api.js";
@@ -15,7 +16,7 @@ export function home(state) {
   return root;
 }
 
-function breakdown(data) {
+function breakdown(data, bills) {
   const body = el("div", "balance-details");
   const t = data.totals;
   for (const [label, value] of [
@@ -27,14 +28,20 @@ function breakdown(data) {
     row.append(el("span", "", label), el("b", "", amount(value)));
     body.append(row);
   }
+  if (bills) {
+    const projected = projectedBalance(data, bills);
+    const row = el("div");
+    row.append(el("span", "", "After open payables"), el("b", projected < 0 ? "bad" : "", amount(projected)));
+    body.append(row, el("p", "muted", "Subtracts the unfunded portion of all open bills and loans. Future repeats are excluded."));
+  }
   body.append(el("p", "muted", "Each liquid wallet contributes only its positive balance after reserves and payables."));
   openModal("Balance breakdown", body);
 }
 
-function funds(data) {
+function funds(data, bills) {
   const hero = panel("Available to spend", "spendable");
   const button = el("button", "", "Balance breakdown →");
-  button.onclick = () => breakdown(data);
+  button.onclick = () => breakdown(data, bills);
   hero.append(el("strong", "", amount(data.totals.available)), button);
   if (data.items.some(w => !w.archived && w.allocated && w.current < w.maintaining_centavos + w.allocated)) {
     hero.firstChild.append(el("small", "", "Reserved funds are short. Review Wallets."));
@@ -67,14 +74,14 @@ const labels = new Map(Object.entries({
   recent:"Recent transactions", trend:"Balance history", heat:"Spending heatmap", largest:"Largest expenses"
 }));
 
-export function metrics(data, accounts) {
+export function metrics(data, accounts, bills) {
   const row = el("div","dash-metrics wide");
   const savings = panel("Savings rate","flow");
   const income = data.income_centavos;
   savings.append(el("strong","",income ? Math.round(100*(income-data.expense_centavos)/income)+"%" : "—"),
     el("small","muted",income?"Income retained":"No income"),
     el("small","muted","Prior spend · "+amount(data.previous.expense_centavos)));
-  row.append(funds(accounts),flow(data),savings);
+  row.append(funds(accounts, bills),flow(data),savings);
   return row;
 }
 
@@ -82,10 +89,6 @@ export async function refreshCharts(state) {
   const target = state.charts;
   const revision = state.chartRevision = (state.chartRevision || 0)+1;
   target.replaceChildren();
-  if (state.masked) {
-    target.append(el("p","muted wide","Balances, spending and recent transactions are hidden."));
-    return;
-  }
   const controls = periodBar(state,()=>reorder("Customize overview",labels,"layout",()=>refreshCharts(state)));
   target.append(controls,el("div","skel"));
   try {
@@ -93,7 +96,7 @@ export async function refreshCharts(state) {
     if (revision!==state.chartRevision || !target.isConnected) return;
     const retry=()=>button("Retry loading this card",()=>state.refresh(),"home-panel");
     const build = {
-      metrics:()=>accounts?metrics(data,accounts):retry(), story:()=>story(state,data),
+      metrics:()=>accounts?metrics(data,accounts,bills):retry(), story:()=>story(state,data),
       bills:()=>bills?upcoming(state,bills):retry(), daily:()=>daily(state,data,showPeriod),
       wallets:()=>accounts?wallets(state,accounts):retry(), categories:()=>categories(state,data,showPeriod),
       recent:()=>topRows(state,data), trend:()=>historyChart(state,data), heat:()=>heatmap(state,data),

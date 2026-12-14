@@ -18,7 +18,6 @@ import {cachedWallets} from "./wallet-data.js";
 const state = {
   wallets: cachedWallets(),
   refresh(ids = []) {
-    if (state.masked) return;
     state.walletReady = refreshWallets(state);
     state.payReady = refreshPayables(state);
     if (state.route === "#/home") refreshCharts(state);
@@ -31,7 +30,6 @@ const state = {
     option => [option.value, option.dataset])),
 };
 
-try { state.masked = localStorage.getItem("ft.masked") === "true"; } catch { /* Storage disabled. */ }
 setupComposer(state, items => saved(state, items, month => {
   state.month = month;
   if (state.route !== "#/transactions") location.hash = "#/transactions";
@@ -56,6 +54,15 @@ const displayName = document.querySelector("#display-name");
 let name = "";
 try { name = localStorage.getItem("ft.displayName") || ""; } catch { /* Storage disabled. */ }
 if (name) displayName.textContent = name;
+const greeting = el("small", "greeting");
+document.querySelector("#entry-dock").before(greeting);
+const hourInManila = new Intl.DateTimeFormat("en-GB", {hour:"2-digit", timeZone:"Asia/Manila"});
+state.greet = () => {
+  greeting.hidden = !name || state.route !== "#/home";
+  const hour = Number(hourInManila.format(new Date()));
+  const period = hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
+  greeting.textContent = "Good " + period + ", " + name + "!";
+};
 document.querySelector("#profile").addEventListener("click", () => {
   const form = el("form", "wallet-form");
   const label = el("label", "wide", "Display name");
@@ -79,6 +86,7 @@ document.querySelector("#profile").addEventListener("click", () => {
       return;
     }
     name = value;
+    state.greet();
     displayName.textContent = value || "Set your name";
     modal.close();
   };
@@ -174,6 +182,7 @@ let lastDay = today();
 const dateLabel = document.querySelector("#date-label");
 dateLabel.textContent = longDate(lastDay);
 function checkDay() {
+  state.greet();
   if (!document.hidden && lastDay !== today()) {
     lastDay = today();
     dateLabel.textContent = longDate(lastDay);

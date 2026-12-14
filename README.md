@@ -32,7 +32,16 @@ aliases. Review all entries before saving. Duplicate checks require a connection
 Use **Settings → Personalization** for the opening tab, compact spacing, text size, profile
 emoji and custom category keywords. Browser preferences, layout, wallet order and learned
 keywords stay on the current device. Edit the wallet itself to change its saved emoji.
-The Overview eye hides financial views across the app. Wallets and Payables each have a separate eye that masks displayed amounts while keeping cards and actions visible. Entry and editing forms still show amounts. Log out to protect access on a shared computer.
+Each tab remembers its own eye setting in this browser. It masks displayed amounts while
+keeping charts, labels and controls visible. Forms, descriptions and exports can still
+contain amounts. Log out to protect access on a shared computer.
+
+Set a display name in your profile for a time-of-day greeting on Overview (Manila time).
+Open an ordinary income or expense and choose **Repeat** to review a copy dated today.
+Minimum and maximum peso filters include both endpoints and use the magnitude of adjustments.
+**After open payables** in Payables and Balance breakdown deducts outstanding payments
+from available funds only to the extent they are not covered by existing reserves.
+It excludes future repeats that have not been created. A negative value indicates a shortfall.
 
 ### Ledger snapshots
 
@@ -162,7 +171,7 @@ Use only one deployment method.
    maintaining amount. Restricted funds (such as Beep) and savings have separate
    totals. **All balances** includes all active balances, including negative balances.
    Archive excludes a wallet from totals and preserves its history. The eye
-   button masks wallet balances and hides the Home breakdowns and recent list.
+   button masks amounts independently on each tab.
    Select a wallet, expense category or doughnut segment on Home to open its
    transactions for the selected month. Funds always show current balances.
    The comparison uses the whole prior month, including when this month is in progress.

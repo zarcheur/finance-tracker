@@ -4,7 +4,7 @@ import {icon} from "../icons.js";
 import {api} from "../api.js";
 import {amount, pesos, today} from "../format.js";
 import {action, field, input, currency, choice, dialog} from "../wallet-forms.js";
-import {walletName, picker} from "../wallet-data.js";
+import {walletName, picker, projectedBalance} from "../wallet-data.js";
 import {el} from "../transaction-ui.js";
 import {openModal} from "../modal.js";
 import {toast} from "../toast.js";
@@ -270,6 +270,13 @@ function render(state, root, items) {
   }
   const tabs = el("div", "seg");
   const grid = el("div", "pay-grid");
+  if (state.payAccounts) {
+    const projected = projectedBalance(state.payAccounts, items);
+    const cell = el("div");
+    cell.append(el("small", "muted", "After open payables"),
+      el("b", projected < 0 ? "bad" : "", displayAmount(projected)));
+    strip.append(cell);
+  }
   root.append(strip, tabs, grid);
   state.payTab ??= "Open";
   for (const [key, rows] of [["Open", open], ["Paid", items.filter(p => !p.cancelled && !p.remaining)],
@@ -311,8 +318,8 @@ export function upcoming(state, items) {
     const reserved = open.reduce((s,p) => s + held(p), 0);
     const due = open.reduce((s,p) => s + p.remaining, 0);
     const progress = el("progress");
-    progress.max = due;
-    progress.value = reserved;
+    progress.max = 1;
+    progress.value = reserved / due;
     progress.setAttribute("aria-label", "Share set aside for all open payables");
     box.append(progress, el("small", "", amount(reserved) + " set aside of " + amount(due) + " outstanding"));
   }
@@ -323,18 +330,19 @@ export async function refreshPayables(state) {
   const revision = state.payRevision = (state.payRevision ?? 0) + 1;
   const root = document.querySelector("#payables");
   try {
-    const [data] = await Promise.all([api("payables/refresh", "POST"), state.walletReady]);
+    const [data, accounts] = await Promise.all([api("payables/refresh", "POST"), state.walletReady]);
     if (state.payRevision !== revision) return;
     const items = data.items;
     const reminders = items.filter(p => active(p) && (p.days <= 7 || p.remaining > held(p)));
     for (const link of document.querySelectorAll('a[href="#/payables"][data-tab]')) {
-      link.classList.toggle("due-alert", Boolean(reminders.length && !state.masked));
+      link.classList.toggle("due-alert", Boolean(reminders.length));
     }
     if (root?.isConnected) {
+      state.payAccounts = accounts;
       const selected = items.find(p => p.id === state.focusPayable);
       if (selected) state.payTab = selected.cancelled ? "Cancelled" : selected.remaining ? "Open" : "Paid";
       render(state, root, items);
-      if (selected && !state.masked) {
+      if (selected) {
         document.getElementById("payable-" + selected.id)?.scrollIntoView({block:"center"});
         if (state.showPaymentHistory && selected.payments.length) history(state, selected);
       }

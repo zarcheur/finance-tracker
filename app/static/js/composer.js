@@ -145,7 +145,7 @@ export function card(item, index, state, update) {
     item.description = description.value.trim();
     update();
   });
-  if (index === "edit") return box;
+  if (index === "edit" || index === "repeat") return box;
   const remove = document.createElement("button");
   remove.type = "button";
   remove.className = "quiet remove";

@@ -7,6 +7,16 @@ const key = "ft.custom.v1";
 export const prefs = {hidden: ["trend","heat","largest"], layout: [], walletOrder: [], emoji: {}, rules: {}, learning: true};
 try { Object.assign(prefs, JSON.parse(localStorage.getItem(key))); } catch { /* Browser defaults */ }
 
+// Carry forward the previous global privacy preference on upgrade.
+try {
+  if (localStorage.getItem("ft.masked") === "true") {
+    for (const section of ["wallet", "payable", "overview", "transactions", "insights"])
+      prefs[section + "AmountsHidden"] = true;
+    localStorage.setItem(key, JSON.stringify(prefs));
+    localStorage.removeItem("ft.masked");
+  }
+} catch { /* Browser storage unavailable. */ }
+
 export function persist() {
   try { localStorage.setItem(key, JSON.stringify(prefs)); }
   catch { toast("Browser storage unavailable. Preferences last only this session."); }

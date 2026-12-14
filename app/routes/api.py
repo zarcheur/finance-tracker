@@ -209,7 +209,12 @@ def transactions() -> Response:
     check_kind(None, category)
     limit = page_value("limit", 50, 1, 200)
     offset = page_value("offset", 0, 0, 2_147_483_647)
-    filters = []
+    lower = page_value("min_centavos", 0, 0, MAX_CENTAVOS)
+    upper = page_value("max_centavos", MAX_CENTAVOS, 0, MAX_CENTAVOS)
+    if lower > upper:
+        raise Invalid("max_centavos", "Maximum must be at least the minimum.")
+    bounds = (lower, upper) if "min_centavos" in request.args or "max_centavos" in request.args else None
+    filters = [Tx.amount_centavos.between(*bounds)] if bounds else []
     link = models.WalletAssignment
     wid = request.args.get("wallet")
     if wid == "unassigned":
@@ -237,7 +242,7 @@ def transactions() -> Response:
     ).one()
     if combined:
         from .wallet import history
-        return history(filters, total, income, expense, limit, offset, serialize)
+        return history(filters, total, income, expense, limit, offset, serialize, bounds)
     query = select(Tx).where(*filters).order_by(Tx.occurred_on.desc(), Tx.id.desc())
     if request.args.get("sort") == "largest":
         query = query.order_by(None).order_by(Tx.amount_centavos.desc(), Tx.id.desc())

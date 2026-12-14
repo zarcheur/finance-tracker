@@ -2,10 +2,11 @@
 
 ## 2.3 · In development
 
+- Review projected funds after open payables, repeat income or expenses, filter by amount and see a personal greeting.
 - Customize Overview, compare periods and inspect daily balances, cash flow, spending and payment warnings.
 - Open category and date details directly from charts. Switch between Timeline and List and recover deleted entries.
 - Reorder wallets and open their individual histories. Review shorthand transfers, duplicate warnings and learned category suggestions.
-- Set personal display preferences, hide financial views and manage signed JSON ledger backups.
+- Set personal display preferences, mask amounts by tab and manage signed JSON ledger backups.
 
 ## 2.2.0 · Payables and monthly commitments · 2026-12-13
 

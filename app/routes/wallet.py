@@ -339,11 +339,13 @@ def toggle_move(mid):
     return jsonify(id=mid, deleted=not restoring)
 
 
-def history(filters, total, income, expense, limit, offset, serialize):
+def history(filters, total, income, expense, limit, offset, serialize, bounds):
     """Page the combined timeline in SQL, keeping the original cash-flow sums."""
     kind = request.args.get("type")
     wid = request.args.get("wallet")
     moves = [Movement.deleted_at.is_(None)]
+    if bounds:
+        moves.append(func.abs(Movement.amount_centavos).between(*bounds))
     if kind in ("expense", "income") or request.args.get("category") or wid == "unassigned":
         moves.append(False)
     elif kind == "transfer":

@@ -84,3 +84,21 @@ def test_backup_keeps_payments_and_allocations(client):
     assert entry(client, pid) == original
     assert overview(client)["allocated"] == 20000
     assert overview(client)["totals"]["total"] == 90000
+
+
+def test_amount_range_filters_before_pagination_and_sums(client):
+    cash = create(client, "Cash", opening_centavos=2000)
+    move = dict(source_id=cash, occurred_on=ITEM["occurred_on"], description="Correction",
+                recorded_centavos=2000, actual_centavos=1900)
+    assert client.post("/api/movements", json=move).status_code == 201
+    save(client, *[dict(ITEM, amount_centavos=n) for n in (99, 100, 200, 201)])
+    url = PATH + "?include_moves=1&min_centavos=100&max_centavos=200"
+    data = client.get(url + "&limit=1").json
+    assert len(data["items"]) == 1
+    assert data["total"] == 3
+    assert data["sum_expense_centavos"] == 300
+    assert client.get(url + "&type=adjustment").json["items"][0]["amount_centavos"] == -100
+    assert client.get(url + "&category=food").json["total"] == 2
+    assert client.get(PATH + "?max_centavos=0").json["total"] == 0
+    for query in ["min_centavos=2&max_centavos=1", "min_centavos=-1", "max_centavos=1.5"]:
+        assert client.get(PATH + "?" + query).status_code == 422

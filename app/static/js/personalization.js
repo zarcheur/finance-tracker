@@ -130,7 +130,7 @@ export function personalize(state, refresh) {
   if(!location.hash && prefs.start && [...document.querySelectorAll("#nav a[data-tab]")].some(a=>a.hash===prefs.start))
     history.replaceState(null,"",prefs.start);
   document.querySelector("#personalize").onclick=()=>settings(state,refresh);
-  document.querySelector("#backups").onclick=()=>state.masked?toast("Show balances to manage backups."):backup();
+  document.querySelector("#backups").onclick=()=>backup();
   document.querySelector("#changes").onclick=async()=>{
     const body=el("div");
     body.append(el("p","","Development · Custom dashboards, wallet history, transaction timelines, payment warnings and interactive reports."),
