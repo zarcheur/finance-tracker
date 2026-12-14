@@ -1,3 +1,4 @@
+import {icon} from "../icons.js";
 import {prefs, persist, ordered, reorder, draggable} from "../preferences.js";
 import {entries} from "./report.js";
 import {openModal} from "../modal.js";
@@ -24,11 +25,49 @@ function history(state, w) {
   entries(state,body,"wallet="+w.id);
 }
 
+function walletMenu(state, w) {
+  const menu = el("details", "wallet-menu");
+  menu.name = "wallet-actions";
+  const trigger = el("summary");
+  trigger.setAttribute("aria-label", "More actions for " + w.name);
+  trigger.append(icon("more"));
+  const choices = el("div", "wallet-choices");
+  function option(label, run) {
+    choices.append(action(label, () => {
+      menu.open = false;
+      trigger.focus({preventScroll: true});
+      run();
+    }));
+  }
+  option("Edit", () => walletForm(state, w));
+  option("Reconcile", () => reconcile(state, w));
+  if (state.wallets.some(other => !other.archived && other.id !== w.id)) {
+    option("Transfer", () => transferForm(state, {source_id: w.id}));
+  }
+  menu.append(trigger, choices);
+  menu.addEventListener("keydown", event => {
+    if (event.key === "Escape" && menu.open) {
+      menu.open = false;
+      trigger.focus();
+    }
+  });
+  menu.addEventListener("focusout", event => {
+    if (event.relatedTarget && !menu.contains(event.relatedTarget)) menu.open = false;
+  });
+  return menu;
+}
+
+document.addEventListener("click", event => {
+  const menu = document.querySelector(".wallet-menu[open]");
+  if (menu && !menu.contains(event.target)) menu.open = false;
+});
+
 function tile(state, w) {
   const card = el("article", "wallet-tile");
   const head = el("div", "wallet-line");
   head.append(el("span", "wallet-icon" + (state.masked ? "" : w.today_net > 0 ? " surplus" : w.today_net < 0 ? " deficit" : ""), w.icon), el("strong", "", w.name));
   if (w.default) head.append(el("small", "wallet-tag", "Default"));
+  head.append(walletMenu(state, w));
   const subtitle = el("small", "muted", kinds[w.kind] + " · " + groups[w.classification]);
   card.append(head, subtitle, el("b", "wallet-amount", show(state, w.current)));
   const status = w.current < 0 ? "Negative balance" : w.current < w.maintaining_centavos ? "Below maintaining" :
@@ -52,15 +91,9 @@ function tile(state, w) {
   }
   const actions = el("div", "wallet-tools");
   actions.append(action("Income", () => quickEntry(state, w, "income")),
-    action("Expense", () => quickEntry(state, w, "expense")));
-  if (state.wallets.filter(row => !row.archived).length > 1) {
-    actions.append(action("Transfer", () => transferForm(state, {source_id: w.id})));
-  }
+    action("Expense", () => quickEntry(state, w, "expense")),
+    action("History", () => history(state, w)));
   card.append(actions);
-  const more = el("div", "wallet-tools");
-  more.append(action("History", () => history(state, w)), action("Reconcile", () => reconcile(state, w)),
-    action("Edit", () => walletForm(state, w)));
-  card.append(more);
   return card;
 }
 
