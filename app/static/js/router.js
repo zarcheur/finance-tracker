@@ -10,7 +10,7 @@ export const phone = matchMedia("(max-width: 820px)");
 const views = new Map([
   ["#/wallets", ["Wallets", () => document.createDocumentFragment()]],
   ["#/payables", ["Payables", payables]],
-  ["#/home", ["Home", home]],
+  ["#/home", ["Overview", home]],
   ["#/transactions", ["Transactions", transactions]],
   ["#/insights", ["Insights", insights]],
 ]);
@@ -31,7 +31,7 @@ export function route(state) {
   state.history = null;
   state.route = location.hash;
   const [title, render] = views.get(state.route);
-  document.querySelector(".top [data-add]").hidden = state.route === "#/home";
+  document.querySelector("#overview-privacy")?.remove();
   document.querySelector(".month-picker").hidden = state.route === "#/payables";
   document.title = title + " · Finance Tracker";
   document.querySelector(".title").textContent = title;

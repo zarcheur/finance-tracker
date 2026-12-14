@@ -182,7 +182,7 @@ export function setupComposer(state, saved) {
   }
 
   function resize() {
-    sentence.rows = 2;
+    sentence.rows = 1;
     while (sentence.rows < 5 && sentence.scrollHeight > sentence.clientHeight + 1) sentence.rows++;
   }
 
@@ -204,7 +204,13 @@ export function setupComposer(state, saved) {
     }
   }
 
-  sentence.placeholder = examples[Math.floor(Math.random() * examples.length)];
+  const example = examples[Math.floor(Math.random() * examples.length)];
+  const compact = matchMedia("(max-width: 1080px)");
+  function hint() {
+    sentence.placeholder = compact.matches ? "Enter transaction" : example;
+  }
+  hint();
+  compact.addEventListener("change", hint);
   sentence.addEventListener("input", () => {
     reset();
     resize();

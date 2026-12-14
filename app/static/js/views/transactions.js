@@ -45,12 +45,21 @@ function filters(state, list) {
   };
   list.updateWallets();
   wallet.onchange = () => { list.wallet = wallet.value; update(); };
+  const day = el("button", "day-filter");
+  day.hidden = !state.filterDay;
+  list.day = state.filterDay;
+  state.filterDay = "";
+  day.textContent = list.day ? dayLabel(list.day) + " ×" : "";
+  list.resetDay = () => { list.day = ""; day.hidden = true; };
+  day.onclick = () => { list.resetDay(); update(); };
   const clear = action("Clear", () => {
+    list.resetDay();
     list.wallet = wallet.value = category.value = search.value = "";
     list.kind = "";
     search.focus();
     update();
   });
+  list.clearButton = clear;
   function update(delay = 0) {
     list.query = search.value.trim();
     list.category = category.value;
@@ -78,7 +87,7 @@ function filters(state, list) {
     if (category.value && ["transfer", "adjustment"].includes(list.kind)) list.kind = "";
     update();
   });
-  bar.append(search, wallet, types, category, clear);
+  bar.append(day, search, wallet, types, category, clear);
   bar.addEventListener("focusin", event => {
     const bounds = bar.getBoundingClientRect();
     const target = event.target.getBoundingClientRect();
@@ -177,7 +186,7 @@ export function transactions(state) {
   const footer = el("div", "tx-footer");
   const list = {
     kind: "", query: "", category: "", revision: 0, month: state.month, limit: PAGE,
-    filtered() { return Boolean(this.wallet || this.kind || this.query || this.category); },
+    filtered() { return Boolean(this.day || this.wallet || this.kind || this.query || this.category); },
     dispose() {
       clearTimeout(this.timer);
       this.revision++;
@@ -195,8 +204,11 @@ export function transactions(state) {
     if (state.month !== list.month) {
       list.limit = PAGE;
       list.month = state.month;
+      list.resetDay();
+      list.clearButton.hidden = !list.filtered();
     }
     const params = new URLSearchParams({month: list.month, include_moves: "1"});
+    if (list.day) params.set("day", list.day);
     if (list.wallet) params.set("wallet", list.wallet);
     if (list.query) params.set("q", list.query);
     if (list.kind) params.set("type", list.kind);

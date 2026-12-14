@@ -6,7 +6,7 @@ import {longDate, shiftMonth, today} from "./format.js";
 import {icon} from "./icons.js";
 import {phone, route, updateMonth} from "./router.js";
 import {setupComposer} from "./composer.js";
-import {openModal} from "./modal.js";
+
 import {saved, refreshCharts} from "./views/home.js";
 
 import {refreshWallets} from "./views/wallets.js";
@@ -95,15 +95,7 @@ document.addEventListener("keydown", event => {
   }
 });
 document.querySelector("#appearance").addEventListener("click", openAppearanceDialog);
-for (const button of document.querySelectorAll("[data-add]")) {
-  button.addEventListener("click", () => {
-    if (state.route !== "#/home") {
-      state.composer.hidden = false;
-      openModal("Add a transaction", state.composer);
-    }
-    state.composer.querySelector("textarea").focus();
-  });
-}
+document.querySelector("#theme-picker").addEventListener("click", openAppearanceDialog);
 for (const [id, step] of [["prev", -1], ["next", 1]]) {
   document.getElementById(id).addEventListener("click", () => {
     state.month = shiftMonth(state.month, step);
@@ -141,10 +133,12 @@ route(state);
 
 setupSync(() => state.refresh());
 let lastDay = today();
+const dateLabel = document.querySelector("#date-label");
+dateLabel.textContent = longDate(lastDay);
 function checkDay() {
   if (!document.hidden && lastDay !== today()) {
     lastDay = today();
-    if (state.route === "#/home") document.querySelector("#hc .today h2").textContent = longDate(lastDay);
+    dateLabel.textContent = longDate(lastDay);
     state.refresh();
   }
 }

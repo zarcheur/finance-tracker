@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block page %}
-{% set routes = [('home', 'Home', 'home'), ('wallets', 'Wallets', 'wallet'), ('payables', 'Payables', 'calendar'), ('transactions', 'Transactions', 'list'), ('insights', 'Insights', 'chart')] %}
+{% set routes = [('home', 'Overview', 'home'), ('transactions', 'Transactions', 'list'), ('wallets', 'Wallets', 'wallet'), ('payables', 'Payables', 'calendar'), ('insights', 'Insights', 'chart')] %}
 <div id="app">
   <nav id="nav" aria-label="Sidebar">
     <div class="brand">
@@ -29,7 +29,7 @@
   <main>
     <header class="top">
       <button id="menu" aria-label="Menu" aria-controls="nav" aria-expanded="false" data-icon="menu"></button>
-      <h1 class="title" tabindex="-1"></h1>
+      <div class="heading"><h1 class="title" tabindex="-1"></h1><small id="date-label"></small></div>
       <span class="sp"></span>
       <span id="offline" class="pill p-warn" role="status" hidden>Offline</span>
       <div class="month-picker">
@@ -38,18 +38,35 @@
         <button id="next" aria-label="Next month" data-icon="chevron-right" disabled></button>
       </div>
       <button id="bt" aria-label="Toggle theme"></button>
-      <button class="pri" data-add data-icon="plus">Add</button>
+      <button id="theme-picker" data-icon="palette" aria-label="Appearance">Theme</button>
     </header>
     <a class="entry-link" href="/offline" hidden>Offline · Add a transaction manually</a>
     {% include "_sync.html" %}
+    <div id="entry-dock">
+      <section id="composer" class="hc-now">
+        <form id="compose">
+          <label for="sentence" data-icon="pencil">Enter transaction</label>
+          <div class="entry">
+            <textarea class="q" id="sentence" rows="1" required></textarea>
+            <a class="manual" href="/offline" title="Manual entry" aria-label="Manual entry" data-icon="list"></a>
+            <button id="analyze" class="pri" disabled>Review →</button>
+          </div>
+        </form>
+        <form id="preview" hidden>
+          <div id="issues" role="status"></div>
+          <div id="cards"></div>
+          <div class="actions">
+            <button id="add" class="pri">Add to tracker</button>
+            <button id="discard" type="button">Discard</button>
+          </div>
+        </form>
+      </section>
+    </div>
     <div id="view"></div>
   </main>
   <nav id="bnav" aria-label="Bottom tabs">
     {% for route, label, symbol in routes %}
     <a data-tab href="#/{{ route }}" data-icon="{{ symbol }}">{{ "Txns" if route == "transactions" else label }}</a>
-    {% if loop.index == 3 %}
-    <button class="pri" data-add data-icon="plus" aria-label="Add"></button>
-    {% endif %}
     {% endfor %}
   </nav>
   <button id="btop" aria-label="Back to top" hidden>↑</button>
@@ -60,25 +77,6 @@
           data-emoji="{{ category.emoji }}"></option>
   {% endfor %}
 </template>
-<section id="composer" class="hc-now" hidden>
-  <div class="eyebrow">Add a transaction</div>
-  <h2>Type it like you’d text it.</h2>
-  <form id="compose">
-    <label for="sentence">Type your transaction</label>
-    <div class="entry">
-      <textarea class="q" id="sentence" rows="2" required></textarea>
-      <button id="analyze" class="pri" disabled>Analyze</button>
-    </div>
-  </form>
-  <form id="preview" hidden>
-    <div id="issues" role="status"></div>
-    <div id="cards"></div>
-    <div class="actions">
-      <button id="add" class="pri">Add to tracker</button>
-      <button id="discard" type="button">Discard</button>
-    </div>
-  </form>
-</section>
 <dialog id="modal" aria-labelledby="modal-title">
   <div class="card modal-card">
     <header></header>

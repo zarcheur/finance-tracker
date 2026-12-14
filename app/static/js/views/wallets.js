@@ -17,14 +17,23 @@ function history(state, w) {
 function tile(state, w) {
   const card = el("article", "wallet-tile");
   const head = el("div", "wallet-line");
-  head.append(el("span", "wallet-icon", w.icon), el("strong", "", w.name));
+  head.append(el("span", "wallet-icon" + (state.masked ? "" : w.today_net > 0 ? " surplus" : w.today_net < 0 ? " deficit" : ""), w.icon), el("strong", "", w.name));
   if (w.default) head.append(el("small", "wallet-tag", "Default"));
   const subtitle = el("small", "muted", kinds[w.kind] + " · " + groups[w.classification]);
   card.append(head, subtitle, el("b", "wallet-amount", show(state, w.current)));
   const status = w.current < 0 ? "Negative balance" : w.current < w.maintaining_centavos ? "Below maintaining" :
     w.low_balance_centavos !== null && w.current <= w.low_balance_centavos ? "Low balance" : "";
   if (status) card.append(el("small", "bad", status));
-  if (w.classification === "liquid") card.append(el("small", "muted", show(state, w.available) + " available"));
+  if (w.classification === "liquid") {
+    if (!state.masked && w.current > 0) {
+      const meter = el("progress");
+      meter.max = w.current;
+      meter.value = w.available;
+      meter.setAttribute("aria-label", "Spendable share of " + w.name);
+      card.append(meter);
+    }
+    card.append(el("small", "muted", show(state, w.available) + " available"));
+  }
   else card.append(el("small", "muted", "Excluded from available cash"));
   if (w.maintaining_centavos) card.append(el("small", "muted", "Maintaining " + show(state, w.maintaining_centavos)));
   if (w.allocated) {
@@ -47,7 +56,7 @@ function tile(state, w) {
 
 function totals(state, data) {
   const strip = el("div", "wallet-totals");
-  for (const [key, label] of [["available","Total funds"], ["total","All balances"], ["reserved","Reserved"],
+  for (const [key, label] of [["available","Available to spend"], ["total","All balances"], ["reserved","Reserved"],
     ["savings","Savings"], ["restricted","Restricted"]]) {
     const cell = el("div");
     cell.append(el("small", "muted", label), el("b", "", show(state, data.totals[key])));

@@ -162,3 +162,24 @@ def test_move_validation_and_deleted_retry(client):
     assert client.post(url, json=payload, headers=headers).json == {"items": []}
     assert overview(client)["fees"] == 0
     assert client.get(PATH + "?include_moves=1").json["items"] == []
+
+
+def test_overview_daily_balances_and_drilldown(client):
+    bank = create(client, "BDO", opening_centavos=100000, opening_date="2026-11-01")
+    mobile = create(client, "GCash")
+    save(client, dict(ITEM, wallet_id=bank, occurred_on="2026-11-30"),
+         dict(ITEM, wallet_id=bank, type="income", category="gift", amount_centavos=4000))
+    move = dict(source_id=bank, target_id=mobile, occurred_on=ITEM["occurred_on"],
+                amount_centavos=5000, fee_centavos=1000)
+    assert client.post("/api/movements", json=move, headers={"Idempotency-Key": str(uuid4())}).status_code == 201
+    assert [w["today_net"] for w in overview(client)["items"]] == [3000, 0]
+    days = client.get("/api/summary").json["recent_days"]
+    assert len(days) == 14
+    assert days[0]["date"] == "2026-11-30" and days[0]["expense_centavos"] == 10
+    assert days[-1]["expense_centavos"] == 1000
+    url = PATH + "?include_moves=1&month=all&day="
+    result = client.get(url + "2026-12-13").json
+    assert result["total"] == 3 and result["sum_expense_centavos"] == 1000
+    assert client.get(url + "2026-11-30").json["total"] == 1
+    assert client.get(url + "2026-12-12").json["total"] == 0
+    assert client.get(url + "bad").status_code == 422

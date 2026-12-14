@@ -1,34 +1,66 @@
 import {upcoming} from "./payables.js";
-import {expenseDonut, fundsList} from "../pie.js";
+import {categories, daily, flow, panel} from "./dashboard.js";
 import {api} from "../api.js";
 import {el} from "../transaction-ui.js";
 import {transactionRow} from "./transactions.js";
-import {amount, dayLabel, longDate, money, monthLabel, percent, shiftMonth, today} from "../format.js";
+import {amount, dayLabel, money, monthLabel} from "../format.js";
 import {toast} from "../toast.js";
 import {privacyButton} from "../wallet-data.js";
+import {openModal} from "../modal.js";
 
 export function home(state) {
-  const root = el("div");
-  root.id = "hc";
-  const heading = el("div", "today");
-  const date = el("div");
-  date.append(el("div", "eyebrow", "Today"), el("h2", "", longDate(today())));
-  heading.append(date, privacyButton(state, () => refreshCharts(state)));
-  state.composer.hidden = false;
-  state.charts = el("div", "home-charts");
-  root.append(heading, state.composer, state.charts);
+  const root = el("div", "overview");
+  const privacy = privacyButton(state, () => state.refresh());
+  privacy.id = "overview-privacy";
+  document.querySelector(".top").append(privacy);
+  state.charts = root;
   return root;
 }
 
-function comparison(summary) {
-  const prior = summary.previous.expense_centavos;
-  const difference = summary.expense_centavos - prior;
-  const month = monthLabel(shiftMonth(summary.month, -1));
-  if (!prior) return "No spending in " + month;
-  if (!difference) return "Same spending as " + month;
-  const change = percent(Math.abs(difference), prior);
-  return (change === "0%" ? "<1%" : change) + (difference > 0 ? " more" : " less") +
-    " than all of " + month;
+function breakdown(data) {
+  const body = el("div", "balance-details");
+  const t = data.totals;
+  for (const [label, value] of [
+    ["All balances", t.total], ["Savings", t.savings], ["Restricted", t.restricted],
+    ["Liquid balances", t.total - t.savings - t.restricted], ["Maintaining", t.reserved],
+    ["Set aside for payables", data.allocated], ["Available to spend", t.available],
+  ]) {
+    const row = el("div");
+    row.append(el("span", "", label), el("b", "", amount(value)));
+    body.append(row);
+  }
+  body.append(el("p", "muted", "Each liquid wallet contributes only its positive balance after reserves and payables."));
+  openModal("Balance breakdown", body);
+}
+
+function funds(data) {
+  const hero = panel("Available to spend", "spendable");
+  const button = el("button", "", "Balance breakdown →");
+  button.onclick = () => breakdown(data);
+  hero.append(el("strong", "", amount(data.totals.available)), button);
+  if (data.items.some(w => !w.archived && w.allocated && w.current < w.maintaining_centavos + w.allocated)) {
+    hero.append(el("b", "", "Reserved funds are short. Review Wallets."));
+  }
+  return hero;
+}
+
+function wallets(state, data) {
+  const box = panel("Wallets", "wallet-overview", "View wallets", "wallets");
+  const active = data.items.filter(w => !w.archived);
+  if (!active.length) box.append(el("p", "muted", "Add a wallet to track your balances."));
+  for (const w of active) {
+    const row = el("a", "wallet-preview");
+    row.href = "#/transactions";
+    row.onclick = () => { state.filterWallet = String(w.id); };
+    const icon = el("span", "wallet-icon" + (w.today_net > 0 ? " surplus" : w.today_net < 0 ? " deficit" : ""), w.icon);
+    icon.title = "Today’s net " + amount(w.today_net);
+    const held = w.maintaining_centavos + w.allocated;
+    let note = held ? amount(held) + " reserved" : "";
+    if (w.classification !== "liquid") note = w.classification === "savings" ? "Savings" : "Restricted";
+    row.append(icon, el("b", "", w.name), el("small", "", note), el("b", "", amount(w.current)));
+    box.append(row);
+  }
+  return box;
 }
 
 export function refreshCharts(state) {
@@ -39,82 +71,35 @@ export function refreshCharts(state) {
     target.append(el("p", "muted wide", "Balances, spending and recent transactions are hidden."));
     return;
   }
-
-  function panel(title, period, cls = "") {
-    const section = el("section", "home-panel " + cls);
-    section.append(el("div", "eyebrow", period), el("h3", "", title));
-    target.append(section);
-    return section;
-  }
-
-  async function load(section, render) {
-    const body = el("div", "skel");
-    section.append(body);
+  const summary = api("summary?month=" + month);
+  const walletData = state.walletReady;
+  async function load(parent, build) {
+    const slot = el("div", "skel");
+    parent.append(slot);
     try {
-      const content = await render();
-      if (section.isConnected) body.replaceWith(content);
+      const content = await build();
+      if (slot.isConnected) slot.replaceWith(content);
     } catch {
       const retry = el("button", "", "Retry");
       retry.onclick = () => state.refresh();
-      body.replaceWith(el("p", "muted", "Couldn’t load these details."), retry);
+      slot.className = "home-panel";
+      slot.append("Couldn’t load these details. ", retry);
     }
   }
-
-  load(panel("Total funds", "Right now"), async () => {
-    const data = await state.walletReady;
-    const rows = data.items.filter(w => !w.archived && w.classification === "liquid" && w.available > 0)
-      .map(w => ({name: w.name, value: w.available, icon: w.icon, id: w.id}))
-      .sort((a, b) => b.value - a.value);
-    const list = fundsList(rows, data.totals.available, row => {
-      state.filterWallet = String(row.id);
-      location.hash = "#/transactions";
-    });
-    if (data.allocated) {
-      const details = el("details", "funding-details");
-      const summary = el("div", "funding-note");
-      details.append(el("summary", "", "Available to spend · Breakdown"), summary);
-      const liquid = data.totals.total - data.totals.savings - data.totals.restricted;
-      for (const [label, value] of [["Liquid balances", liquid], ["Maintaining", data.totals.reserved],
-        ["Set aside for payables", data.allocated], ["Available to spend", data.totals.available]]) {
-        summary.append(el("span", "", label), el("b", "", amount(value)));
-      }
-      list.querySelector("small").replaceWith(details);
-      if (data.items.some(w => w.allocated && w.current < w.maintaining_centavos + w.allocated)) {
-        details.after(el("p", "bad", "Some reserved funds have been spent. Review Wallets."));
-      }
-    }
-    return list;
-  });
-
-  load(panel("Total expenses", monthLabel(month)), async () => {
-    const summary = await api("summary?month=" + month);
-    const rows = summary.by_category.filter(row => row.expense_centavos > 0).map(row => ({
-      name: state.categories.get(row.category).label, value: row.expense_centavos, category: row.category,
-    }));
-    const body = expenseDonut(rows, summary.expense_centavos, row => {
-      state.filterCategory = row.category;
-      location.hash = "#/transactions";
-    });
-    if (month !== "0001-01") body.prepend(el("small", "comparison", comparison(summary)));
-    return body;
-  });
-
-  const reminders = el("div", "wide");
-  target.append(reminders);
-  state.payReady.then(items => {
-    if (!reminders.isConnected) return;
-    if (items?.length) reminders.replaceWith(upcoming(state, items));
-    else if (!items) reminders.textContent = "Couldn’t check payment reminders.";
-    else reminders.remove();
-  });
-
-  const recent = panel("Recent transactions", monthLabel(month), "history wide");
-  const all = el("a", "more", "View all transactions");
-  all.href = "#/transactions";
-  recent.append(all);
+  const metrics = el("div", "dash-metrics wide");
+  target.append(metrics);
+  load(metrics, async () => funds(await walletData));
+  load(metrics, async () => flow(await summary));
+  if (month !== "0001-01") load(metrics, async () => flow(await summary, true));
+  load(target, async () => daily(state, await summary));
+  load(target, async () => categories(state, await summary));
+  load(target, async () => wallets(state, await walletData));
+  load(target, async () => upcoming(state, await state.payReady));
+  const recent = panel("Recent transactions", "wide recent history", "View all", "transactions");
+  target.append(recent);
   load(recent, async () => {
     const [{items}] = await Promise.all([
-      api("transactions?month=" + month + "&limit=5&include_moves=1"), state.walletReady,
+      api("transactions?month=" + month + "&limit=5&include_moves=1"), walletData,
     ]);
     const list = el("div", "recent-list");
     if (!items.length) list.append(el("p", "muted", "No transactions this month."));

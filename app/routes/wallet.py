@@ -5,7 +5,7 @@ import re
 from datetime import date, timedelta
 
 from flask import abort, jsonify, request
-from sqlalchemy import func, select, update
+from sqlalchemy import case, func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from .. import models
@@ -66,6 +66,12 @@ def wallets(lock=False):
 def overview():
     first, last = month_bounds(models.today())
     prior = first - timedelta(days=1) if first > date.min else first
+    # Transfers and corrections are not income or spending. Transfer fees are expenses.
+    signed = case((Tx.type == "income", Tx.amount_centavos), else_=-Tx.amount_centavos)
+    today_net = dict(db.session.execute(
+        select(Link.wallet_id, func.sum(signed)).join(Tx, Tx.id == Link.transaction_id)
+        .where(Tx.occurred_on == models.today()).group_by(Link.wallet_id)
+    ).all())
     spending = {}
     period = (Tx.occurred_on >= first).label("this_month")
     query = (select(Link.wallet_id, period, func.sum(Tx.amount_centavos),
@@ -99,7 +105,7 @@ def overview():
                           opening_centavos=w.opening_centavos, opening_date=w.opening_date.isoformat(),
                           maintaining_centavos=w.maintaining_centavos,
                           low_balance_centavos=w.low_balance_centavos,
-                          current=b.current, allocated=b.allocated, available=b.available, spent=spent, payments=count,
+                          today_net=today_net.get(w.id, 0), current=b.current, allocated=b.allocated, available=b.available, spent=spent, payments=count,
                           previous=spending.get((w.id, False), (0, 0))[0]))
     unassigned = db.session.scalar(select(func.count(Tx.id)).where(~Tx.id.in_(select(Link.transaction_id))))
     return jsonify(items=items, totals=totals, unassigned=unassigned, fees=fees,
@@ -348,6 +354,8 @@ def history(filters, total, income, expense, limit, offset, serialize):
             models.Payment.principal_id.is_not(None))))
     if request.args.get("month") != "all":
         moves.append(Movement.occurred_on.between(*month_bounds(models.today())))
+    if "day" in request.args:
+        moves.append(Movement.occurred_on == iso_day(request.args["day"], "day"))
     if wid and wid != "unassigned":
         moves.append((Movement.source_id == int(wid)) | (Movement.target_id == int(wid)))
     if request.args.get("q", "").strip():

@@ -1,3 +1,4 @@
+import {daily, categories, weekly} from "./dashboard.js";
 import {api} from "../api.js";
 import {signed, axisAmount, longDate, money, monthLabel, percent, shiftMonth, shortMonth, today} from "../format.js";
 import {openModal} from "../modal.js";
@@ -78,6 +79,7 @@ function showDay(state, day) {
       state.composer.querySelector("textarea").dispatchEvent(new Event("input"));
       openModal("Add for " + title, state.composer).addEventListener("close", () => {
         state.defaultDate = undefined;
+        document.querySelector("#entry-dock").append(state.composer);
       }, {once: true});
     }, {once: true});
     modal.close();
@@ -243,13 +245,14 @@ export async function refreshInsights(state) {
   root.replaceChildren(el("div", "skel"));
   root.setAttribute("aria-busy", "true");
   try {
-    const [summary, series, daily] = await Promise.all([
+    const [summary, series, activity] = await Promise.all([
       api("summary?month=" + month), api("trend?month=" + month + "&months=" + count),
       api("daily?from=" + from + "&to=" + range.last),
     ]);
     if (request !== state.request) return;
-    const days = new Map(daily.items.map(row => [row.date, row]));
-    root.replaceChildren(calendar(state, range, days), comparison(state, summary),
+    const days = new Map(activity.items.map(row => [row.date, row]));
+    root.replaceChildren(weekly(summary), daily(state, summary, true), categories(state, summary),
+      calendar(state, range, days), comparison(state, summary),
       trend(series.items), rhythm(range, days));
   } catch {
     if (request === state.request) retry(root, () => refreshInsights(state));

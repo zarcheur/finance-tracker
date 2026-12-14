@@ -219,6 +219,8 @@ def transactions() -> Response:
         filters.append(Tx.id.in_(select(link.transaction_id).where(link.wallet_id == wallet_id)))
     if request.args.get("month") != "all":
         filters.append(Tx.occurred_on.between(*month_bounds(models.today())))
+    if "day" in request.args:
+        filters.append(Tx.occurred_on == iso_day(request.args["day"], "day"))
     if kind:
         filters.append(Tx.type == kind)
     if category:
@@ -331,7 +333,8 @@ def summary() -> Response:
     balance = db.session.scalar(select(func.sum(signed)).select_from(Tx)) or 0
     return jsonify(month=first.isoformat()[:7], balance_centavos=balance,
                    **totals(income, expense), net_centavos=income - expense,
-                   previous=previous, by_category=categories, daily=daily)
+                   previous=previous, by_category=categories, daily=daily,
+                   recent_days=(prior_days + daily)[-14:])
 
 
 @api.get("/export.csv")

@@ -1,3 +1,4 @@
+import {panel} from "./dashboard.js";
 import {icon} from "../icons.js";
 import {api} from "../api.js";
 import {amount, pesos, today} from "../format.js";
@@ -286,23 +287,33 @@ function render(state, root, items) {
 }
 
 export function upcoming(state, items) {
-  const panel = el("section", "home-panel wide");
-  const head = el("div", "wallet-line");
-  const all = el("a", "more", "All payables");
-  all.href = "#/payables";
-  head.append(el("strong", "", "Upcoming payables"), all);
-  panel.append(head);
-  const open = items.filter(active);
-  if (!open.length) panel.append(el("small", "muted", "No outstanding payments."));
-  for (const p of open.slice(0, Math.max(3, open.filter(p => p.days <= 7).length))) {
-    const row = el("a", "due-row");
+  const box = panel("Upcoming payables", "upcoming", "View payables", "payables");
+  const open = items.filter(active).sort((a,b) => a.due.localeCompare(b.due));
+  if (!open.length) box.append(el("small", "muted", "No outstanding payments."));
+  for (const p of open.slice(0, 5)) {
+    const row = el("a", "wallet-preview");
     row.href = "#/payables";
     row.onclick = () => { state.focusPayable = p.id; };
-    row.append(el("b", "", p.name), el("small", p.days <= 1 ? "bad" : "muted", urgency(p) || dueDate(p.due)),
-      el("span", "", amount(p.remaining)));
-    panel.append(row);
+    const date = el("span", "due-stamp");
+    date.append(el("small", "", new Date(p.due).toLocaleDateString("en-PH", {month:"short", timeZone:"UTC"})),
+      el("b", "", p.due.slice(-2)));
+    const details = el("span");
+    const need = p.remaining - held(p);
+    const note = need ? amount(need) + " still needed" : "Fully set aside";
+    details.append(el("b", "", p.name), el("small", p.days < 0 ? "bad" : "", [urgency(p), note].filter(Boolean).join(" · ")));
+    row.append(date, details, el("b", "", amount(p.remaining)));
+    box.append(row);
   }
-  return panel;
+  if (open.length) {
+    const reserved = open.reduce((s,p) => s + held(p), 0);
+    const due = open.reduce((s,p) => s + p.remaining, 0);
+    const progress = el("progress");
+    progress.max = due;
+    progress.value = reserved;
+    progress.setAttribute("aria-label", "Share set aside for all open payables");
+    box.append(progress, el("small", "", amount(reserved) + " set aside of " + amount(due) + " outstanding"));
+  }
+  return box;
 }
 
 export async function refreshPayables(state) {

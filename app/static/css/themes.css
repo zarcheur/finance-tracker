@@ -122,3 +122,20 @@
   --b-shopping:#DB8A9C; --b-food:#EBAB7A; --b-education:#AB9AD9; --b-entertainment:#A6C58B;
   --b-health:#69B9B0; --b-bills:#E2C36E; --b-transportation:#80B1DB; --b-general:#ACAFB8;
 }
+
+/* Sage at night uses forest fills and lighter text and chart accents. */
+:root[data-skin=sage][data-theme=dark]{
+  --forest:#314b39;--acc:#b6d6b4;--ok:#94bf91;
+  --bg:#1e2320;--card:#292f2b;--line:#3c473f;--ink:#e4ebe3;--mut:#abb7ab;
+  --c-health:#b5cf8e;--b-health:#8eae67;--swatch-sage:var(--forest);
+  accent-color:var(--ok)
+}
+:root[data-skin=sage][data-theme=dark] .expense-body{--b-health:#8eae67}
+[data-skin=sage][data-theme=dark] :is(button.pri,button.on,nav#nav a.on,#theme-picker,.spendable,#bnav a.on){
+  background:var(--forest);color:#f2f7ef;border-color:#59785d
+}
+[data-skin=sage][data-theme=dark] .spendable{
+  background:repeating-radial-gradient(circle at 120% 130%,transparent 0 12px,#ffffff0b 13px 14px),var(--forest)
+}
+[data-skin=sage][data-theme=dark] .spendable button{color:#cee6cc}
+[data-skin=sage][data-theme=dark] .wallet-icon.surplus{background:var(--forest)}
