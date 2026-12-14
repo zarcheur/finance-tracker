@@ -125,3 +125,7 @@ export function setupSync(refresh) {
   });
   sync();
 }
+
+export function pendingCount() {
+  return store("readonly", entries => entries.count());
+}

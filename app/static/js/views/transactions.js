@@ -1,3 +1,6 @@
+import {prefs,persist,button} from "../preferences.js";
+import {openModal} from "../modal.js";
+import {toast} from "../toast.js";
 import {walletName} from "../wallet-data.js";
 import {amount} from "../format.js";
 import {api} from "../api.js";
@@ -124,23 +127,57 @@ export function transactionRow(state, item, flash) {
   return row;
 }
 
+async function deleted(state) {
+  const body=el("div","report-list");
+  const modal=openModal("Recently deleted",body);
+  try {
+    const {items}=await api("recently-deleted");
+    if (!items.length) body.append("No deleted entries.");
+    for(const item of items) {
+      const row=el("div","arrange-row");
+      const restore=button("Restore",async()=>{
+        restore.disabled=true;
+        try {
+          await api(item.kind+"/"+item.id+"/restore","POST");
+          modal.close();
+          toast("Restored "+item.description);
+          state.refresh();
+        } catch(error){restore.disabled=false;toast(error.message,{variant:"bad"});}
+      });
+      row.append(el("span","",item.description+" · "+dayLabel(item.occurred_on)+" · "+amount(item.amount_centavos)),restore);
+      body.append(row);
+    }
+  } catch(error){body.textContent=error.message;}
+}
+
 function grouped(state, rows, limit, ids) {
   const fragment = document.createDocumentFragment();
   const totals = new Map();
   for (const item of rows) {
-    const value = item.source_id ? 0 : item.type === "income" ? item.amount_centavos : -item.amount_centavos;
+    const wallet = Number(state.history.wallet);
+    let value = item.type === "income" ? item.amount_centavos : -item.amount_centavos;
+    if (item.source_id) {
+      // Fees already appear as expenses. Internal transfers cancel across wallets.
+      value = !item.target_id ? item.amount_centavos : !wallet ? 0 :
+        wallet === item.source_id ? -item.amount_centavos : item.amount_centavos;
+      if(state.history.kind === "transfer" && (!wallet || wallet===item.source_id)) value-=item.fee_centavos;
+    }
     totals.set(item.occurred_on, (totals.get(item.occurred_on) ?? 0) + value);
   }
   let day;
   for (const item of rows.slice(0, limit)) {
-    if (item.occurred_on !== day) {
+    if (!prefs.list && item.occurred_on !== day) {
       day = item.occurred_on;
-      const heading = el("h2", "tx-day eyebrow", dayLabel(day));
+      const label = dayLabel(day);
+      const heading = el("h2", "tx-day eyebrow", ["Today","Yesterday"].includes(label)
+        ? label+" · "+new Date(day).toLocaleDateString("en-PH",{timeZone:"UTC",day:"numeric",month:"short"}) : label);
       const net = totals.get(day);
       heading.append(el("span", "amount " + (net < 0 ? "expense" : "income"), signed(net)));
       fragment.append(heading);
     }
-    fragment.append(transactionRow(state, item, ids.includes(item.id)));
+    const row=transactionRow(state,item,ids.includes(item.id));
+    if(prefs.list) row.querySelector("small").prepend(dayLabel(item.occurred_on)+" · ");
+    fragment.append(row);
   }
   return fragment;
 }
@@ -195,7 +232,22 @@ export function transactions(state) {
     reload: (ids = []) => load(ids, false),
   };
   state.history = list;
-  root.append(filters(state, list), summary, results, footer);
+  const controls=el("div","report-bar");
+  const modes=el("div","seg");
+  function setMode(flat) {
+    prefs.list=flat;
+    persist();
+    for(const [i,node] of Array.from(modes.children).entries()){
+      node.setAttribute("aria-pressed",String(Boolean(i)===flat));
+      node.classList.toggle("on",Boolean(i)===flat);
+    }
+    if(list.rows && !results.hasAttribute("aria-busy") && list.rows.length)
+      results.replaceChildren(grouped(state,list.rows,list.limit,[]));
+  }
+  modes.append(button("Timeline",()=>setMode(false)),button("List",()=>setMode(true)));
+  setMode(Boolean(prefs.list));
+  controls.append(modes,button("Recently deleted",()=>deleted(state)));
+  root.append(controls,filters(state, list), summary, results, footer);
 
   async function load(ids, append) {
     list.dispose();

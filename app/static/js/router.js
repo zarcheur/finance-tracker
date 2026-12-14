@@ -1,9 +1,10 @@
+import {privacyButton} from "./wallet-data.js";
 import {monthLabel, shortMonth, today} from "./format.js";
 import {transactions} from "./views/transactions.js";
 import {refreshWallets} from "./views/wallets.js";
 import {payables, refreshPayables} from "./views/payables.js";
 import {home, refreshCharts} from "./views/home.js";
-import {insights} from "./views/insights.js";
+import {insights, refreshInsights} from "./views/insights.js";
 
 export const phone = matchMedia("(max-width: 820px)");
 
@@ -44,6 +45,17 @@ export function route(state) {
 
   const view = document.querySelector("#view");
   view.classList.remove("anim-in");
+  const privacy = privacyButton(state,()=>route(state));
+  privacy.id="overview-privacy";
+  document.querySelector(".top").append(privacy);
+  state.request++;
+  state.chartRevision=(state.chartRevision||0)+1;
+  document.querySelector("#composer").hidden=state.masked;
+  if (state.masked) {
+    view.replaceChildren("Privacy mode · Use the eye button to show your finances.");
+    updateMonth(state);
+    return;
+  }
   view.replaceChildren(render(state));
   if (state.route === "#/wallets") {
     const panel = document.createElement("section");
@@ -54,6 +66,7 @@ export function route(state) {
   state.walletReady = refreshWallets(state);
   state.payReady = refreshPayables(state);
   if (state.route === "#/home") refreshCharts(state);
+  if (state.route === "#/insights") refreshInsights(state);
   updateMonth(state);
   void view.offsetWidth;
   view.classList.add("anim-in");

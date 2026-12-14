@@ -2,17 +2,15 @@ import {upcoming} from "./payables.js";
 import {categories, daily, flow, panel} from "./dashboard.js";
 import {api} from "../api.js";
 import {el} from "../transaction-ui.js";
-import {transactionRow} from "./transactions.js";
-import {amount, dayLabel, money, monthLabel} from "../format.js";
+import {prefs, ordered, reorder, button} from "../preferences.js";
+import {showPeriod, report, periodBar, dates, story, historyChart, heatmap, topRows} from "./report.js";
+
+import {amount, money, monthLabel} from "../format.js";
 import {toast} from "../toast.js";
-import {privacyButton} from "../wallet-data.js";
 import {openModal} from "../modal.js";
 
 export function home(state) {
   const root = el("div", "overview");
-  const privacy = privacyButton(state, () => state.refresh());
-  privacy.id = "overview-privacy";
-  document.querySelector(".top").append(privacy);
   state.charts = root;
   return root;
 }
@@ -39,7 +37,7 @@ function funds(data) {
   button.onclick = () => breakdown(data);
   hero.append(el("strong", "", amount(data.totals.available)), button);
   if (data.items.some(w => !w.archived && w.allocated && w.current < w.maintaining_centavos + w.allocated)) {
-    hero.append(el("b", "", "Reserved funds are short. Review Wallets."));
+    hero.firstChild.append(el("small", "", "Reserved funds are short. Review Wallets."));
   }
   return hero;
 }
@@ -63,53 +61,60 @@ function wallets(state, data) {
   return box;
 }
 
-export function refreshCharts(state) {
+const labels = new Map(Object.entries({
+  metrics:"Balances & cash flow", story:"Financial summary", bills:"Payment warnings",
+  daily:"Daily spending", wallets:"Wallets", categories:"Expenses by category",
+  recent:"Recent transactions", trend:"Balance history", heat:"Spending heatmap", largest:"Largest expenses"
+}));
+
+export function metrics(data, accounts) {
+  const row = el("div","dash-metrics wide");
+  const savings = panel("Savings rate","flow");
+  const income = data.income_centavos;
+  savings.append(el("strong","",income ? Math.round(100*(income-data.expense_centavos)/income)+"%" : "—"),
+    el("small","muted",income?"Income retained":"No income"),
+    el("small","muted","Prior spend · "+amount(data.previous.expense_centavos)));
+  row.append(funds(accounts),flow(data),savings);
+  return row;
+}
+
+export async function refreshCharts(state) {
   const target = state.charts;
-  const month = state.month;
+  const revision = state.chartRevision = (state.chartRevision || 0)+1;
   target.replaceChildren();
   if (state.masked) {
-    target.append(el("p", "muted wide", "Balances, spending and recent transactions are hidden."));
+    target.append(el("p","muted wide","Balances, spending and recent transactions are hidden."));
     return;
   }
-  const summary = api("summary?month=" + month);
-  const walletData = state.walletReady;
-  async function load(parent, build) {
-    const slot = el("div", "skel");
-    parent.append(slot);
-    try {
-      const content = await build();
-      if (slot.isConnected) slot.replaceWith(content);
-    } catch {
-      const retry = el("button", "", "Retry");
-      retry.onclick = () => state.refresh();
-      slot.className = "home-panel";
-      slot.append("Couldn’t load these details. ", retry);
+  const controls = periodBar(state,()=>reorder("Customize overview",labels,"layout",()=>refreshCharts(state)));
+  target.append(controls,el("div","skel"));
+  try {
+    const [data,accounts,bills] = await Promise.all([report(state),state.walletReady,state.payReady]);
+    if (revision!==state.chartRevision || !target.isConnected) return;
+    const retry=()=>button("Retry loading this card",()=>state.refresh(),"home-panel");
+    const build = {
+      metrics:()=>accounts?metrics(data,accounts):retry(), story:()=>story(state,data),
+      bills:()=>bills?upcoming(state,bills):retry(), daily:()=>daily(state,data,showPeriod),
+      wallets:()=>accounts?wallets(state,accounts):retry(), categories:()=>categories(state,data,showPeriod),
+      recent:()=>topRows(state,data), trend:()=>historyChart(state,data), heat:()=>heatmap(state,data),
+      largest:()=>topRows(state,data,true)
+    };
+    target.replaceChildren(controls,dates(data));
+    let single;
+    for (const id of ordered([...labels.keys()],prefs.layout)) {
+      if (prefs.hidden.includes(id)) continue;
+      const card = build[id]();
+      if (card.classList.contains("wide")) {
+        single?.classList.add("wide");
+        single=null;
+      } else single=single?null:card;
+      target.append(card);
     }
+    single?.classList.add("wide");
+  } catch(error) {
+    if(revision===state.chartRevision) target.replaceChildren(controls,button("Retry overview",()=>state.refresh()));
+    console.error(error);
   }
-  const metrics = el("div", "dash-metrics wide");
-  target.append(metrics);
-  load(metrics, async () => funds(await walletData));
-  load(metrics, async () => flow(await summary));
-  if (month !== "0001-01") load(metrics, async () => flow(await summary, true));
-  load(target, async () => daily(state, await summary));
-  load(target, async () => categories(state, await summary));
-  load(target, async () => wallets(state, await walletData));
-  load(target, async () => upcoming(state, await state.payReady));
-  const recent = panel("Recent transactions", "wide recent history", "View all", "transactions");
-  target.append(recent);
-  load(recent, async () => {
-    const [{items}] = await Promise.all([
-      api("transactions?month=" + month + "&limit=5&include_moves=1"), walletData,
-    ]);
-    const list = el("div", "recent-list");
-    if (!items.length) list.append(el("p", "muted", "No transactions this month."));
-    for (const item of items) {
-      const row = transactionRow(state, item, false);
-      row.querySelector(".tx-detail small").prepend(dayLabel(item.occurred_on) + " · ");
-      list.append(row);
-    }
-    return list;
-  });
 }
 
 export function saved(state, items, view) {

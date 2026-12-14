@@ -1,17 +1,27 @@
+import {prefs, persist, ordered, reorder, draggable} from "../preferences.js";
+import {entries} from "./report.js";
+import {openModal} from "../modal.js";
 import {api} from "../api.js";
 import {el} from "../transaction-ui.js";
 import {action, walletForm, assignHistory, transferForm, quickEntry, reconcile, groups, kinds} from "../wallet-forms.js";
 import {amount, percent, signed, monthLabel} from "../format.js";
 import {toast} from "../toast.js";
-import {privacyButton} from "../wallet-data.js";
+
 
 function show(state, cents) {
   return state.masked ? "••••" : amount(cents);
 }
 
 function history(state, w) {
-  state.filterWallet = String(w.id);
-  location.hash = "#/transactions";
+  if (state.masked) return toast("Show balances first.");
+  const body=el("div","wallet-history");
+  body.append(el("p","",amount(w.current)+" balance · "+amount(w.available)+" available"),
+    action("Filter transactions by wallet",()=>{
+      state.filterWallet=String(w.id);
+      location.hash="#/transactions";
+    }));
+  openModal(w.icon+" "+w.name+" · History",body);
+  entries(state,body,"wallet="+w.id);
 }
 
 function tile(state, w) {
@@ -96,12 +106,28 @@ function render(state, root, data) {
   root.replaceChildren();
   const bar = el("div", "wallet-line wallet-header");
   bar.append(el("h2", "", "Current balances"));
-  if (data.items.length) bar.append(privacyButton(state, () => render(state, root, data)));
+
   bar.append(action("New wallet", () => walletForm(state), "pri"));
   root.append(bar);
   if (active.length) {
     const cards = el("div", "wallet-grid");
-    for (const w of active) cards.append(tile(state, w));
+    const labels = new Map(active.map(w=>[w.id,w.icon+" "+w.name]));
+    bar.append(action("Reorder",()=>reorder("Reorder wallets",labels,"walletOrder",()=>state.refresh())));
+    for (const w of active) {
+      const node=tile(state,w);
+      draggable(node,w.id,(from,to)=>{
+        const ids=[...labels.keys()];
+        const index=ids.indexOf(Number(from));
+        if(index<0 || Number(from)===to) return;
+        const destination = ids.indexOf(to);
+        ids.splice(index,1);
+        ids.splice(destination,0,Number(from));
+        prefs.walletOrder=ids;
+        persist();
+        state.refresh();
+      });
+      cards.append(node);
+    }
     root.append(totals(state, data), cards);
   } else root.append(el("p", "muted", "Set up your own wallets to track available cash, savings and restricted funds."));
   if (data.unassigned && active.length) {
@@ -127,6 +153,8 @@ export async function refreshWallets(state) {
   try {
     const data = await api("wallets?month=" + state.month);
     if (revision !== state.walletRevision) return;
+    const all = new Map(data.items.map(w=>[w.id,w]));
+    data.items=ordered([...all.keys()],prefs.walletOrder).map(id=>all.get(id));
     state.wallets = data.items;
     try {
       localStorage.setItem("ft.wallets", JSON.stringify(data.items.filter(w => !w.archived)

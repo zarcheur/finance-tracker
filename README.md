@@ -1,4 +1,4 @@
-# Finance Tracker 2.2.0
+# Finance Tracker 2.3 · Development
 
 A single-owner tracker for Philippine pesos. Review natural-language entries,
 filter transactions, explore monthly insights and add transactions offline.
@@ -14,6 +14,35 @@ The production app uses PostgreSQL. Demo records are never seeded on launch.
 
 See [release notes](CHANGELOG.md) for changes by version. For first-time setup,
 open **Wallets → New wallet** and follow the [wallet guide](#wallet-setup).
+
+## Reviewing the dashboard
+
+Open **Overview → Customize** to move or hide cards. The transaction composer stays at the top.
+The 7-day and 30-day windows end today or on the final day of the selected past month.
+Monthly covers the selected month through today. Reports compare the preceding equal-length
+period. Balances and bill warnings stay current. The balance chart uses the current set of
+active wallets and their opening dates. Income and expense totals include unassigned entries.
+
+In **Insights**, hover over points for daily amounts, or tap a day to see its transactions.
+In **Transactions**, switch between Timeline and List without clearing filters. Recently
+deleted shows up to 100 recoverable entries. Reverse bill payments in Payables instead.
+The question mark beside Review offers example commands. Use your actual wallet names or
+aliases. Review all entries before saving. Duplicate checks require a connection.
+
+Use **Settings → Personalization** for the opening tab, compact spacing, text size, profile
+emoji and custom category keywords. Browser preferences, layout, wallet order and learned
+keywords stay on the current device. Edit the wallet itself to change its saved emoji.
+The eye button hides financial views. Log out to protect access on a shared computer.
+
+### Ledger snapshots
+
+**Settings → Backup and recovery** downloads an unencrypted JSON snapshot including
+wallets, transactions, payables, deleted rows and sync receipts. Keep it private.
+Finish syncing every device first. Pending offline changes and device preferences are excluded.
+Restoring replaces the complete ledger in one database transaction. Save a current backup
+before restoring. Restore accepts signed files up to 16 MiB from the same installation
+with the same secret key. Key rotation invalidates older signatures. Keep separate
+PostgreSQL backups for disaster recovery.
 
 ## Run locally
 
@@ -225,7 +254,8 @@ recovery, including sync receipts and deleted rows.
 
 Use annotated Git tags in the form `vMAJOR.MINOR.PATCH`. Keep building on
 `development`. Tag each approved stable release on `v2` and keep published
-tags fixed. Use the short name **2.1** for the wallet release series.
+tags fixed. Publish a GitHub Release from each stable tag with the matching
+changelog entry and verify the latest release separately from the Render deployment.
 
 Use patch versions for fixes, minor versions for compatible features and major
 versions for breaking changes. Name releases **Finance Tracker X.Y.Z** and tag

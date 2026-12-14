@@ -1,4 +1,4 @@
-import {api} from "./api.js";
+import {api, confirmNew} from "./api.js";
 import {amount, centavos, formatPesoInput, pesos, signed, today} from "./format.js";
 import {openModal} from "./modal.js";
 import {toast} from "./toast.js";
@@ -169,6 +169,7 @@ export function transferForm(state, move = {}, onSaved) {
       fee_centavos: fee() ?? 0, occurred_on: day.value, description: description.value.trim()};
     if (!data.amount_centavos || source.value === target.value || !data.description) throw Error("Choose different wallets, a positive amount and a description.");
     if (state.wallets.some(w => [data.source_id, data.target_id].includes(w.id) && w.opening_date > day.value)) throw Error("Check the opening dates of both wallets.");
+    if (!move.id && !await confirmNew([data])) return false;
     if (!confirmBalances(state, [data], move.id ? move : null)) return false;
     if (move.id) await api("movements/" + move.id, "PATCH", data);
     else {
@@ -229,6 +230,7 @@ export function quickEntry(state, w, type) {
     const item = {amount_centavos: value(), type, category: category.value, description: note.value.trim(),
       wallet_id: Number(wallet.value) || null, occurred_on: day.value};
     if (!item.amount_centavos || !item.description) throw Error("Enter a positive amount and description.");
+    if (!await confirmNew([item])) return false;
     if (!confirmBalances(state, [item])) return false;
     const key = crypto.randomUUID();
     const result = navigator.onLine ? await api("transactions", "POST", {items: [item]}, key) : null;

@@ -32,3 +32,14 @@ export async function api(path, method = "GET", data, key) {
   }
   return result;
 }
+
+export async function confirmNew(items) {
+  if (!navigator.onLine) return true;
+  try {
+    const result = await api("duplicates","POST",{items});
+    return !result.duplicate || confirm("A similar entry exists on this date. Save again?");
+  } catch {
+    // The offline queue remains available during a connection failure.
+    return confirm("Couldn’t check for duplicates. Save anyway?");
+  }
+}

@@ -73,7 +73,7 @@ export function expenseDonut(rows, total, select) {
   body.append(chart, legend);
   if (!rows.length) {
     chart.classList.add("no-spend");
-    legend.append(el("p", "muted", "No expenses recorded this month."));
+    legend.append(el("p", "muted", "No expenses in this period."));
     return body;
   }
   function highlight(index) {
@@ -92,6 +92,7 @@ export function expenseDonut(rows, total, select) {
     const slice = sector(start, running / total, rows.length === 1);
     const key = breakdownRow(row, total, select);
     key.prepend(el("span", "expense-dot"));
+    key.style.setProperty("--share",100*row.value/total+"%");
     slice.onclick = () => select(row);
     for (const node of [slice, key]) {
       node.style.setProperty("--slice", "var(--b-" + row.category + ")");

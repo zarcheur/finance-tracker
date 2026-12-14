@@ -1,3 +1,5 @@
+import {metrics} from "./home.js";
+import {showPeriod, report, periodBar, dates, historyChart, heatmap, topRows, story} from "./report.js";
 import {daily, categories, weekly} from "./dashboard.js";
 import {api} from "../api.js";
 import {signed, axisAmount, longDate, money, monthLabel, percent, shiftMonth, shortMonth, today} from "../format.js";
@@ -151,7 +153,7 @@ function comparison(state, data) {
       el("small", "", share), delta, track);
     list.append(row);
   }
-  return panel("Where it went", el("p", "compare-note", "Share of expenses · Change from previous month"), list);
+  return panel("Where it went", el("p", "compare-note", "Share of expenses · Change from previous period"), list);
 }
 
 function trend(items) {
@@ -195,6 +197,7 @@ function rhythm(range, days) {
   const outer = el("div", "hm-outer hm-bad");
   const months = el("div", "hm-months");
   const wrap = el("div", "hm-wrap");
+  const labels = [];
   const dates = [];
   for (let day = range.start; day <= range.end; day = offset(day, 1)) dates.push(day);
   const values = dates.map(day => days.get(day)?.expense_centavos || 0);
@@ -207,8 +210,8 @@ function rhythm(range, days) {
   dates.forEach((day, i) => {
     if (i % 7 === 0) {
       wrap.append(el("div", "hm-col"));
-      const newMonth = day.slice(-2) <= "07";
-      months.append(el("span", "hm-m", newMonth ? shortMonth(day.slice(0, 7)) : ""));
+      const newMonth = day.slice(-2) <= "07" && i+14 < dates.length;
+      if (newMonth) labels.push({column: i/7 + 1, text: shortMonth(day.slice(0,7))});
     }
     const cell = el("span", "hm-cell" + (scale[i] ? " hm-" + scale[i] : ""));
     cell.classList.toggle("is-today", day === now);
@@ -231,6 +234,12 @@ function rhythm(range, days) {
     });
     wrap.lastChild.append(cell);
   });
+  months.style.gridTemplateColumns="repeat("+wrap.children.length+",minmax(0,1fr))";
+  labels.forEach(({column,text},i)=>{
+    const label=el("span","hm-m",text);
+    label.style.gridColumn=column+" / "+(labels[i+1]?.column ?? -1);
+    months.append(label);
+  });
   outer.append(months, wrap);
   return panel("Spending rhythm", el("p", "compare-note", "26 weeks ending " + longDate(range.end)), outer, detail);
 }
@@ -239,20 +248,28 @@ export async function refreshInsights(state) {
   const root = state.insights;
   const month = state.month;
   const request = ++state.request;
+  if (state.masked) {
+    root.replaceChildren(el("p","muted","Insights hidden. Show balances to continue."));
+    return;
+  }
   const range = period(month);
   const from = range.start < "0001-01-01" ? "0001-01-01" : range.start;
   const count = month < "0001-06" ? Number(month.slice(-2)) : 6;
   root.replaceChildren(el("div", "skel"));
   root.setAttribute("aria-busy", "true");
   try {
-    const [summary, series, activity] = await Promise.all([
-      api("summary?month=" + month), api("trend?month=" + month + "&months=" + count),
-      api("daily?from=" + from + "&to=" + range.last),
+    const [summary, series, activity, monthly] = await Promise.all([
+      report(state), api("trend?month=" + month + "&months=" + count),
+      api("daily?from=" + from + "&to=" + range.last), api("summary?month="+month),
     ]);
     if (request !== state.request) return;
+    const accounts = await state.walletReady;
+    if (request !== state.request) return;
     const days = new Map(activity.items.map(row => [row.date, row]));
-    root.replaceChildren(weekly(summary), daily(state, summary, true), categories(state, summary),
-      calendar(state, range, days), comparison(state, summary),
+    root.replaceChildren(periodBar(state), dates(summary), accounts ? metrics(summary, accounts) : el("p","wide","Wallet balances unavailable."), story(state,summary),
+      historyChart(state,summary), heatmap(state,summary), categories(state,summary,showPeriod), topRows(state,summary,true),
+      daily(state,summary,showPeriod,true), comparison(state,summary),
+      el("h2","wide","Monthly and long-term trends"), weekly(monthly), calendar(state, range, days),
       trend(series.items), rhythm(range, days));
   } catch {
     if (request === state.request) retry(root, () => refreshInsights(state));
@@ -262,7 +279,6 @@ export async function refreshInsights(state) {
 }
 
 export function insights(state) {
-  state.insights = el("div", "insights");
-  refreshInsights(state);
+  state.insights = el("div", "insights overview");
   return state.insights;
 }

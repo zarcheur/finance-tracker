@@ -287,10 +287,11 @@ function render(state, root, items) {
 }
 
 export function upcoming(state, items) {
-  const box = panel("Upcoming payables", "upcoming", "View payables", "payables");
+  const box = panel("Payment warnings", "upcoming", "View payables", "payables");
   const open = items.filter(active).sort((a,b) => a.due.localeCompare(b.due));
-  if (!open.length) box.append(el("small", "muted", "No outstanding payments."));
-  for (const p of open.slice(0, 5)) {
+  const alerts = open.filter(p => p.days <= 7 || p.remaining > held(p));
+  if (!alerts.length) box.append(el("small", "muted", "No payments due within 7 days or short of funds."));
+  for (const p of alerts) {
     const row = el("a", "wallet-preview");
     row.href = "#/payables";
     row.onclick = () => { state.focusPayable = p.id; };
@@ -300,7 +301,7 @@ export function upcoming(state, items) {
     const details = el("span");
     const need = p.remaining - held(p);
     const note = need ? amount(need) + " still needed" : "Fully set aside";
-    details.append(el("b", "", p.name), el("small", p.days < 0 ? "bad" : "", [urgency(p), note].filter(Boolean).join(" · ")));
+    details.append(el("b", "", p.name), el("small", p.days < 0 ? "bad" : "", [urgency(p) || "Due "+dueDate(p.due), note].filter(Boolean).join(" · ")));
     row.append(date, details, el("b", "", amount(p.remaining)));
     box.append(row);
   }
@@ -323,7 +324,7 @@ export async function refreshPayables(state) {
     const [data] = await Promise.all([api("payables/refresh", "POST"), state.walletReady]);
     if (state.payRevision !== revision) return;
     const items = data.items;
-    const reminders = items.filter(p => active(p) && p.days <= 7);
+    const reminders = items.filter(p => active(p) && (p.days <= 7 || p.remaining > held(p)));
     for (const link of document.querySelectorAll('a[href="#/payables"][data-tab]')) {
       link.classList.toggle("due-alert", Boolean(reminders.length && !state.masked));
     }

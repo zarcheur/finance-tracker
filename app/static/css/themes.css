@@ -135,7 +135,7 @@
   background:var(--forest);color:#f2f7ef;border-color:#59785d
 }
 [data-skin=sage][data-theme=dark] .spendable{
-  background:repeating-radial-gradient(circle at 120% 130%,transparent 0 12px,#ffffff0b 13px 14px),var(--forest)
+  background:repeating-radial-gradient(circle at 120% 130%,transparent 0 15px,#ffffff19 16px 17px),#32734e
 }
-[data-skin=sage][data-theme=dark] .spendable button{color:#cee6cc}
+[data-skin=sage][data-theme=dark] .spendable button{color:white}
 [data-skin=sage][data-theme=dark] .wallet-icon.surplus{background:var(--forest)}

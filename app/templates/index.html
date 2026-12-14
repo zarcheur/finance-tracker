@@ -12,12 +12,15 @@
     {% endfor %}
     <div class="sidebar-footer">
       <button id="profile" type="button" data-icon="person" aria-haspopup="dialog" title="Edit display name">
-        <span id="display-name">Set your name</span><span data-icon="pencil"></span>
+        <span id="avatar"></span><span id="display-name">Set your name</span><span data-icon="pencil"></span>
       </button>
       <button id="more-toggle" type="button" data-icon="settings" aria-controls="more-options" aria-expanded="false">
         Settings <span data-icon="chevron-up"></span>
       </button>
       <div id="more-options" hidden>
+        <button id="personalize" data-icon="person">Personalization</button>
+        <button id="backups" data-icon="download">Backup and recovery</button>
+        <button id="changes" data-icon="list">What’s new and sync</button>
         <a href="/offline"><span class="nl" data-icon="pencil">Manual entry</span></a>
         <button id="install" data-icon="download" hidden>Install app</button>
         <button id="appearance" data-icon="palette" aria-haspopup="dialog">Appearance</button>

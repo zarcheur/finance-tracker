@@ -1,4 +1,4 @@
-import {amount, axisAmount, monthLabel, percent, shiftMonth, signed, today} from "../format.js";
+import {amount, axisAmount, percent, signed} from "../format.js";
 import {el} from "../transaction-ui.js";
 import {expenseDonut} from "../pie.js";
 
@@ -15,12 +15,9 @@ export function panel(title, cls = "", link, route) {
   return node;
 }
 
-export function flow(data, prior = false) {
-  const month = prior ? shiftMonth(data.month, -1) : data.month;
-  const {income_centavos: income, expense_centavos: spent} = prior ? data.previous : data;
-  const label = month === today().slice(0,7) ? "This month" : monthLabel(month);
-  const box = panel(label, "flow");
-  box.firstChild.append(el("small", "", "Net flow"));
+export function flow(data) {
+  const {income_centavos: income, expense_centavos: spent} = data;
+  const box = panel("Net cash flow", "flow");
   const bar = el("div", "flow-track");
   if (income + spent) {
     for (const value of [income, spent]) {
@@ -35,14 +32,13 @@ export function flow(data, prior = false) {
   return box;
 }
 
-export function categories(state, data) {
+export function categories(state, data, showPeriod) {
   const box = panel("Expenses by category", "category-box");
   const rows = data.by_category.filter(r => r.expense_centavos > 0).map(r => ({
     name: state.categories.get(r.category).label, value: r.expense_centavos, category: r.category,
   }));
   box.append(expenseDonut(rows, data.expense_centavos, row => {
-    state.filterCategory = row.category;
-    location.hash = "#/transactions";
+    showPeriod(state, data.daily, "&category="+row.category+"&type=expense",row.name+" · "+amount(row.value));
   }));
   return box;
 }
@@ -51,26 +47,28 @@ const total = days => days.reduce((sum, row) => sum + row.expense_centavos, 0);
 const dateText = (day, options) => new Date(day).toLocaleDateString("en-PH", {timeZone:"UTC", ...options});
 const brief = day => dateText(day, {month:"short", day:"numeric"});
 
-export function daily(state, data, insights = false) {
-  const days = data.recent_days.slice(-7);
-  const box = panel("Daily spending", "daily", insights ? null : "Insights", "insights");
+export function daily(state, data, showPeriod, insights = false) {
+  const days = [];
+  const step = data.daily.length > 7 ? 5 : 1;
+  for (let i=0;i<data.daily.length;i+=step) {
+    const group=data.daily.slice(i,i+step);
+    days.push({date:group[0].date,group,expense_centavos:total(group),
+      income_centavos:group.reduce((sum,d)=>sum+d.income_centavos,0)});
+  }
+  const box = panel(step===1?"Daily spending":"Spending by date", "daily", insights ? null : "Insights", "insights");
   const max = Math.max(1, ...days.map(d => d.expense_centavos));
   const note = el("div", "daily-total");
-  note.append(el("b", "", amount(total(days))), el("small", "", brief(days[0].date) + " – " + brief(days.at(-1).date)));
+  note.append(el("b", "", amount(total(days))), el("small", "", brief(days[0].date) + " – " + brief(data.daily.at(-1).date)+(step>1?" · 5-day groups":"")));
   const chart = el("div", "day-bars");
-  for (const {date, income_centavos: income, expense_centavos: spent} of days) {
+  for (const {date, group, income_centavos: income, expense_centavos: spent} of days) {
     const button = el("button", spent > income ? "deficit" : "surplus");
-    button.title = date + " · Income " + amount(income) + " · Spent " + amount(spent) + " · Net " + signed(income - spent);
+    button.title = date + (step>1?" – "+group.at(-1).date:"") + " · Income " + amount(income) + " · Spent " + amount(spent) + " · Net " + signed(income - spent);
     button.setAttribute("aria-label", button.title);
     const bar = el("i");
     bar.style.height = (spent / max * 70) + "%";
     button.append(el("span", "", axisAmount(spent)), bar,
-      el("small", "", dateText(date, {weekday:"short"})));
-    button.onclick = () => {
-      state.month = date.slice(0, 7);
-      state.filterDay = date;
-      location.hash = "#/transactions";
-    };
+      el("small", "", step>1?date.slice(-2):dateText(date, {weekday:"short"})));
+    button.onclick = () => showPeriod(state,group);
     chart.append(button);
   }
   const key = el("div", "chart-key");

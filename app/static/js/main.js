@@ -1,3 +1,4 @@
+import {personalize} from "./personalization.js";
 import {refreshPayables} from "./views/payables.js";
 import {setupSync} from "./queue.js";
 import {refreshInsights} from "./views/insights.js";
@@ -17,6 +18,7 @@ import {cachedWallets} from "./wallet-data.js";
 const state = {
   wallets: cachedWallets(),
   refresh(ids = []) {
+    if (state.masked) return;
     state.walletReady = refreshWallets(state);
     state.payReady = refreshPayables(state);
     if (state.route === "#/home") refreshCharts(state);
@@ -163,6 +165,7 @@ function connection() {
 window.addEventListener("online", connection);
 window.addEventListener("offline", connection);
 connection();
+personalize(state,()=>route(state));
 drawer(false);
 route(state);
 

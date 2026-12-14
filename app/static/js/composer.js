@@ -1,12 +1,15 @@
+import {openModal} from "./modal.js";
+import {prefs, persist, button} from "./preferences.js";
 import {reviewPayable} from "./views/payables.js";
 import {picker, confirmBalances} from "./wallet-data.js";
 import {transferForm} from "./wallet-forms.js";
 import {enqueue} from "./queue.js";
-import {api} from "./api.js";
+import {api, confirmNew} from "./api.js";
 import {centavos, formatPesoInput, pesos, today} from "./format.js";
 import {toast} from "./toast.js";
 
 const examples = [
+  "BDO to GCash 1k", "500 gcash to maya fee 15", "pamasahe 25", "coffee 120, lunch 150, jeep 13",
   "spent 150 on lunch", "mom gave me 500 for allowance", "jeep fare 13 yesterday",
   "paid 1,250 for electricity bill", "bought coffee 95 and paid 20 for jeep",
   "nagbayad ako ng 25 sa jeep",
@@ -157,6 +160,22 @@ export function card(item, index, state, update) {
 }
 
 export function setupComposer(state, saved) {
+  const examplesButton = button("?",()=>{
+    const list=document.createElement("div");
+    const modal=openModal("Try an entry",list);
+    for(const phrase of ["BDO to GCash 1k","500 gcash to maya fee 15","lunch 150 gc",
+      "pamasahe 25","received 2.5k allowance","coffee 120, lunch 150, jeep 13"]) {
+      list.append(button(phrase,()=>{
+        modal.close();
+        sentence.value=phrase;
+        sentence.dispatchEvent(new Event("input"));
+        sentence.focus();
+      },"entry-example"));
+    }
+  });
+  examplesButton.setAttribute("aria-label","Entry examples");
+  analyze.before(examplesButton);
+  const originals = new WeakMap();
   function update() {
     analyze.disabled = state.busy || !sentence.value.trim();
     discard.disabled = state.busy;
@@ -238,6 +257,13 @@ export function setupComposer(state, saved) {
       }
       preview.hidden = false;
       state.items = result.items;
+      for (const item of state.items) {
+        const words = item.segment.toLowerCase().match(/[\p{L}]+/gu) || [];
+        const slug = words.map(w=>prefs.rules[w]).find(id=>state.categories.has(id));
+        const match = state.categories.get(slug);
+        if(match && (match.kind==="both" || match.kind===item.type)) item.category=slug;
+        originals.set(item,{category:item.category,word:words[0]});
+      }
       state.notices = result.issues.map(issue => issue.message);
       state.items.forEach((item, index) => cards.append(card(item, index, state, update)));
     });
@@ -263,10 +289,18 @@ export function setupComposer(state, saved) {
     if (add.disabled) return;
     run(async () => {
       const items = state.items.map(({segment, flags, ...item}) => ({...item, raw_text: segment}));
-      if (!confirmBalances(state, items)) return;
+      if (!await confirmNew(items) || !confirmBalances(state, items)) return;
       const key = crypto.randomUUID();
       const result = navigator.onLine ? await api("transactions", "POST", {items}, key) : null;
       if (!result) await enqueue(items, key);
+      if (prefs.learning) {
+        for(const item of state.items) {
+          const original=originals.get(item);
+          if(original?.word && original.category!==item.category && !["i","paid","spent","received","bought"].includes(original.word))
+            prefs.rules[original.word]=item.category;
+        }
+        persist();
+      }
       sentence.value = "";
       reset();
       resize();
