@@ -102,7 +102,7 @@ function filters(state, list) {
   return bar;
 }
 
-export function transactionRow(state, item, flash) {
+export function transactionRow(state, item, flash, hideAmounts = false) {
   const {label, emoji} = state.categories.get(item.category) ?? {};
   const row = action("", () => edit(state, item));
   row.className = "tx-row" + (flash ? " flash" : "");
@@ -113,9 +113,9 @@ export function transactionRow(state, item, flash) {
     const from = walletName(state, item.source_id);
     const title = item.target_id ? from + " → " + walletName(state, item.target_id) : from + (item.payable_id ? " · Loan payment" : " · Adjustment");
     detail.append(el("strong", "description", title), el("small", "muted", item.description +
-      (item.fee_centavos ? " · Fee " + amount(item.fee_centavos) : "")));
+      (item.fee_centavos ? " · Fee " + (hideAmounts ? "••••" : amount(item.fee_centavos)) : "")));
     row.append(badge("general", item.target_id ? "⇄" : "≋"), detail,
-      el("b", "amount", item.target_id ? amount(item.amount_centavos) : signed(item.amount_centavos)));
+      el("b", "amount", hideAmounts ? "••••" : item.target_id ? amount(item.amount_centavos) : signed(item.amount_centavos)));
     return row;
   }
   const pill = el("span", "pill p-sub", label);
@@ -123,7 +123,7 @@ export function transactionRow(state, item, flash) {
   pill.style.setProperty("--tint", "var(--b-" + item.category + ")");
   meta.append(pill, " · " + walletName(state, item.wallet_id) + (item.included_in_opening ? " · Already counted" : ""));
   detail.append(el("strong", "description", item.description), meta);
-  row.append(badge(item.category, emoji), detail, el("b", "amount " + item.type, money(item)));
+  row.append(badge(item.category, emoji), detail, el("b", "amount " + item.type, hideAmounts ? "••••" : money(item)));
   return row;
 }
 

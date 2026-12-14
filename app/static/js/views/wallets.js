@@ -1,5 +1,5 @@
 import {icon} from "../icons.js";
-import {prefs, persist, ordered, reorder, draggable} from "../preferences.js";
+import {prefs, persist, ordered, reorder, draggable, amountToggle} from "../preferences.js";
 import {entries} from "./report.js";
 import {openModal} from "../modal.js";
 import {api} from "../api.js";
@@ -10,19 +10,19 @@ import {toast} from "../toast.js";
 
 
 function show(state, cents) {
-  return state.masked ? "••••" : amount(cents);
+  return state.masked || prefs.walletAmountsHidden ? "••••" : amount(cents);
 }
 
 function history(state, w) {
   if (state.masked) return toast("Show balances first.");
   const body=el("div","wallet-history");
-  body.append(el("p","",amount(w.current)+" balance · "+amount(w.available)+" available"),
+  body.append(el("p","",show(state,w.current)+" balance · "+show(state,w.available)+" available"),
     action("Filter transactions by wallet",()=>{
       state.filterWallet=String(w.id);
       location.hash="#/transactions";
     }));
   openModal(w.icon+" "+w.name+" · History",body);
-  entries(state,body,"wallet="+w.id);
+  entries(state,body,"wallet="+w.id,50,prefs.walletAmountsHidden);
 }
 
 function walletMenu(state, w) {
@@ -76,8 +76,8 @@ function tile(state, w) {
   if (w.classification === "liquid") {
     if (!state.masked && w.current > 0) {
       const meter = el("progress");
-      meter.max = w.current;
-      meter.value = w.available;
+      meter.max = 1;
+      meter.value = w.available / w.current;
       meter.setAttribute("aria-label", "Spendable share of " + w.name);
       card.append(meter);
     }
@@ -127,7 +127,7 @@ function insights(state, data) {
     line.append(el("strong", "", w.icon + " " + w.name), meter,
       el("small", "", w.archived ? "Archived" : state.masked ? "••••" : part + " of funds"),
       el("small", "", w.payments + " payments · " + show(state, w.spent)),
-      el("small", "muted", state.masked ? "••••" : signed(w.spent - w.previous) + " vs prior"));
+      el("small", "muted", state.masked || prefs.walletAmountsHidden ? "••••" : signed(w.spent - w.previous) + " vs prior"));
     section.append(line);
   }
   section.append(el("p", "muted", "Transfer fees this month · " + show(state, data.fees)));
@@ -138,7 +138,8 @@ function render(state, root, data) {
   const active = data.items.filter(w => !w.archived);
   root.replaceChildren();
   const bar = el("div", "wallet-line wallet-header");
-  bar.append(el("h2", "", "Current balances"));
+  bar.append(el("h2", "", "Current balances"),
+    amountToggle("wallet", root, () => render(state, root, data)));
 
   bar.append(action("New wallet", () => walletForm(state), "pri"));
   root.append(bar);

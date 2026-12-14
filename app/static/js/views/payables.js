@@ -1,9 +1,10 @@
+import {amountToggle, prefs} from "../preferences.js";
 import {panel} from "./dashboard.js";
 import {icon} from "../icons.js";
 import {api} from "../api.js";
 import {amount, pesos, today} from "../format.js";
 import {action, field, input, currency, choice, dialog} from "../wallet-forms.js";
-import {walletName, picker, privacyButton} from "../wallet-data.js";
+import {walletName, picker} from "../wallet-data.js";
 import {el} from "../transaction-ui.js";
 import {openModal} from "../modal.js";
 import {toast} from "../toast.js";
@@ -161,13 +162,17 @@ export async function reviewPayable(state, draft, done) {
   walletForm(state, p, draft, done);
 }
 
+function displayAmount(cents) {
+  return prefs.payableAmountsHidden ? "••••" : amount(cents);
+}
+
 function history(state, p) {
   const body = el("div", "payment-history");
   for (const x of p.payments) {
     const line = el("div", "payment-item");
-    line.append(el("strong", "", amount(x.amount) + (p.kind === "loan" ? " principal" : "")),
+    line.append(el("strong", "", displayAmount(x.amount) + (p.kind === "loan" ? " principal" : "")),
       el("small", "muted", dueDate(x.date) + " · " + walletName(state, x.wallet_id)));
-    if (x.charges) line.append(el("small", "", "Interest and fees " + amount(x.charges)));
+    if (x.charges) line.append(el("small", "", "Interest and fees " + displayAmount(x.charges)));
     if (x.reversed) line.append(el("small", "muted", "Reversed"));
     else if (!p.cancelled) {
       const undo = action("Reverse", async () => {
@@ -214,18 +219,19 @@ function card(state, p) {
   if (active(p)) {
     const reserved = held(p);
     const label = !reserved ? "Unfunded" : reserved === p.remaining ? "Fully funded" : "Partially funded";
-    panel.append(el("b", "wallet-amount", amount(p.remaining) + " due"),
-      el("small", "", label + " · " + amount(reserved) + " set aside"));
+    panel.append(el("b", "wallet-amount", displayAmount(p.remaining) + " due"),
+      el("small", "", label + " · " + displayAmount(reserved) + " set aside"));
     const meter = el("progress");
-    meter.max = p.remaining;
-    meter.value = reserved;
+    meter.max = 1;
+    meter.value = reserved / p.remaining;
     meter.setAttribute("aria-label", "Funding");
-    panel.append(meter, el("small", "muted", amount(p.remaining - reserved) + " left to allocate"));
+    panel.append(meter);
+    panel.append(el("small", "muted", displayAmount(p.remaining - reserved) + " left to allocate"));
     for (const a of p.allocations) {
-      panel.append(el("small", "", walletName(state, a.wallet_id) + " · " + amount(a.amount)));
+      panel.append(el("small", "", walletName(state, a.wallet_id) + " · " + displayAmount(a.amount)));
     }
   }
-  panel.append(el("small", "muted", amount(p.amount_centavos - p.remaining) + " paid of " + amount(p.amount_centavos)));
+  panel.append(el("small", "muted", displayAmount(p.amount_centavos - p.remaining) + " paid of " + displayAmount(p.amount_centavos)));
   const tools = el("div", "pay-actions");
   if (active(p)) {
     tools.append(action("Allocate", () => walletForm(state, p, {action:"allocate"})),
@@ -250,20 +256,16 @@ function card(state, p) {
 
 function render(state, root, items) {
   const bar = el("div", "wallet-line wallet-header");
-  bar.append(el("h2", "", "Liabilities & payables"), privacyButton(state, () => render(state, root, items)),
+  bar.append(el("h2", "", "Liabilities & payables"), amountToggle("payable", root, () => render(state, root, items)),
     action("New payable", () => terms(state), "pri"));
   root.replaceChildren(bar);
-  if (state.masked) {
-    root.append(el("p", "muted", "Show balances to review your obligations."));
-    return;
-  }
   const open = items.filter(active);
   const total = open.reduce((v, p) => v + p.remaining, 0);
   const reserved = open.reduce((v, p) => v + held(p), 0);
   const strip = el("div", "pay-summary");
   for (const [key, value] of [["Outstanding", total], ["Set aside", reserved], ["To allocate", total - reserved]]) {
     const cell = el("div");
-    cell.append(el("small", "muted", key), el("b", "", amount(value)));
+    cell.append(el("small", "muted", key), el("b", "", displayAmount(value)));
     strip.append(cell);
   }
   const tabs = el("div", "seg");

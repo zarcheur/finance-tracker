@@ -32,7 +32,7 @@ aliases. Review all entries before saving. Duplicate checks require a connection
 Use **Settings → Personalization** for the opening tab, compact spacing, text size, profile
 emoji and custom category keywords. Browser preferences, layout, wallet order and learned
 keywords stay on the current device. Edit the wallet itself to change its saved emoji.
-The eye button hides financial views. Log out to protect access on a shared computer.
+The Overview eye hides financial views across the app. Wallets and Payables each have a separate eye that masks displayed amounts while keeping cards and actions visible. Entry and editing forms still show amounts. Log out to protect access on a shared computer.
 
 ### Ledger snapshots
 

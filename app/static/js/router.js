@@ -45,9 +45,12 @@ export function route(state) {
 
   const view = document.querySelector("#view");
   view.classList.remove("anim-in");
-  const privacy = privacyButton(state,()=>route(state));
-  privacy.id="overview-privacy";
-  document.querySelector(".top").append(privacy);
+  // These views have their own amount-only control. Always allow exiting full privacy.
+  if (state.masked || !["#/wallets", "#/payables"].includes(state.route)) {
+    const privacy = privacyButton(state,()=>route(state));
+    privacy.id="overview-privacy";
+    document.querySelector(".top").append(privacy);
+  }
   state.request++;
   state.chartRevision=(state.chartRevision||0)+1;
   document.querySelector("#composer").hidden=state.masked;

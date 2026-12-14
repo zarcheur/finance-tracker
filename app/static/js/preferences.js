@@ -1,3 +1,4 @@
+import {icon} from "./icons.js";
 import {el} from "./transaction-ui.js";
 import {openModal} from "./modal.js";
 import {toast} from "./toast.js";
@@ -86,4 +87,19 @@ export function reorder(title, labels, field, refresh) {
   };
   draw();
   const modal = openModal(title, form);
+}
+
+export function amountToggle(section, root, refresh) {
+  const key = section + "AmountsHidden";
+  const hidden = Boolean(prefs[key]);
+  const toggle = button("", () => {
+    prefs[key] = !hidden;
+    persist();
+    refresh();
+    root.querySelector(".amount-toggle")?.focus({preventScroll:true});
+  }, "amount-toggle");
+  toggle.title = (hidden ? "Show " : "Hide ") + section + " amounts";
+  toggle.setAttribute("aria-label", toggle.title);
+  toggle.append(icon(hidden ? "eye-off" : "eye"));
+  return toggle;
 }

@@ -1035,3 +1035,11 @@ body.compact .tx-row{min-height:40px;padding-block:6px}
  #compose #sentence{padding-inline:3px}
  #compose .manual{display:none}
 }
+.wallet-header .amount-toggle{width:42px;min-height:42px;padding:0;justify-content:center;background:transparent;border:0;color:var(--mut)}
+.wallet-header .amount-toggle:hover{background:var(--hover);color:var(--ink)}
+@media(max-width:560px){
+ .wallet-header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+ .wallet-header .amount-toggle{justify-self:end}
+ .wallet-header h2{font-size:1.1rem;margin:0}
+ .wallet-header .pri:only-of-type,.wallet-header .pri:last-child{grid-column:1/-1}
+}
