@@ -37,6 +37,23 @@ def login() -> Response:
     return redirect(url_for("pages.home"))
 
 
+@pages.get("/security")
+def security_center():
+    web = current_app.config["FIREBASE_WEB"]
+    if not web:
+        return redirect("/")
+    if not authenticated() or not session.get("email"):
+        return redirect("/login")
+    return make_response(render_template("security.html", web=web))
+
+
+@pages.post("/api/security/confirm")
+def confirm_identity():
+    if not current_app.config["FIREBASE_WEB"]:
+        return Response(status=404)
+    return Response(status=204)
+
+
 @pages.post("/logout")
 def logout() -> Response:
     session.clear()

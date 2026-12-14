@@ -130,7 +130,7 @@ export function personalize(state, refresh) {
   if(!location.hash && prefs.start && [...document.querySelectorAll("#nav a[data-tab]")].some(a=>a.hash===prefs.start))
     history.replaceState(null,"",prefs.start);
   document.querySelector("#personalize").onclick=()=>settings(state,refresh);
-  document.querySelector("#backups").onclick=()=>backup();
+  document.querySelector("#backups")?.addEventListener("click", backup);
   document.querySelector("#changes").onclick=async()=>{
     const body=el("div");
     body.append(el("p","","2.3.0 · Custom dashboards, wallet history, projected funds, repeat transactions, amount filters and privacy controls."),

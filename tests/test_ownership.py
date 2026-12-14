@@ -23,6 +23,7 @@ def login(app, uid):
     assert result.status_code == 200
     with client.session_transaction() as s:
         client.environ_base["HTTP_X_CSRF_TOKEN"] = s["csrf_token"]
+    client.environ_base["HTTP_AUTHORIZATION"] = "Bearer " + token(sub=uid)
     return client
 
 

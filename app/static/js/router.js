@@ -22,7 +22,9 @@ export function updateMonth(state) {
   month.dateTime = state.month;
   month.title = monthLabel(state.month);
   month.textContent = phone.matches ? shortMonth(state.month) : month.title;
-  document.querySelector("#export").href = "/api/export.csv?month=" + state.month;
+  const download = document.querySelector("#export");
+  download.href = download.hasAttribute("download") ? "/api/export.csv?month=" + state.month
+    : "/security?month=" + state.month + "#data";
   document.querySelector("#next").disabled = state.month >= today().slice(0, 7);
   document.querySelector("#prev").disabled = state.month === "0001-01";
 }

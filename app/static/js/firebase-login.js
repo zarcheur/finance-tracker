@@ -70,6 +70,7 @@ async function exchange(result) {
     return;
   }
   if (!user.providerData.some(provider => provider.providerId === "google.com")) {
+    document.querySelector('meta[name="csrf-token"]').content = data.csrf;
     form.hidden = true;
     byId("link-options").hidden = false;
     document.querySelector(".auth-panel h1").textContent = "Link Google?";
@@ -90,8 +91,9 @@ byId("google").onclick = () => {
   run(async () => exchange(await signInWithPopup(auth, google)));
 };
 byId("link").onclick = () => run(async () => {
-  await linkWithPopup(auth.currentUser, google);
-  await enter();
+  const result = await linkWithPopup(auth.currentUser, google);
+  await result.user.getIdToken(true);
+  await exchange(result);
 });
 byId("skip").onclick = () => run(enter);
 verify.onclick = () => run(async () => {

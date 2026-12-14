@@ -1,4 +1,4 @@
-# Owner sign-in · 2.4B development
+# Owner sign-in · 2.4C development
 
 Flask supports one owner. Do not use this build for public registration or
 point a development instance at production data. The server scopes records and backups to the verified owner. Browser
@@ -61,6 +61,26 @@ session expires at the earlier of token expiry and one hour. This phase has
 no server-side session revocation. A password reset or account disable
 may leave an existing app session usable until expiry. Per-device revocation
 and multi-user browser isolation are separate follow-up work.
+
+## Security Center
+
+In Firebase mode, open **Settings → Security Center**. Account shows
+the verified email, sign-in method and current session times. Security
+lets the owner link Google or set a password of at least 12 characters.
+Both changes sign out the current browser. Passwords go directly to Firebase.
+Other signed sessions remain valid until expiry.
+
+Data offers monthly and full CSV exports, JSON backups and ledger restore.
+The browser prompts for each action. The server requires a signed-in
+owner session plus a matching verified Firebase bearer token with a sign-in
+time within 90 seconds. Tokens can be reused within that window. Never log
+Authorization headers. The legacy password-only mode does not use these
+Firebase controls.
+
+For a safe check, use a disposable test account with synthetic records.
+Verify that opening /api/backup directly returns 403, cancel a confirmation,
+then export a month and download a backup. Check that mismatched passwords
+are rejected. Test actual password changes only on the disposable account.
 
 ## Rebuild the bundled SDK
 

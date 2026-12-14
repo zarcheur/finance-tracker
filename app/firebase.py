@@ -25,9 +25,7 @@ def verify(token: str, project: str) -> dict:
     )
 
 
-def exchange():
-    data = request.get_json(silent=True)
-    token = data.get("idToken") if isinstance(data, dict) else None
+def check_identity(token, max_age):
     if not isinstance(token, str) or not 1 <= len(token) <= 12000:
         return error(400, "invalid_request", "A Firebase ID token is required.")
     project = current_app.config["FIREBASE_WEB"]["projectId"]
@@ -39,15 +37,44 @@ def exchange():
         return error(401, "invalid_token", "Please sign in again.")
     provider = claims.get("firebase")
     now = int(time())
-    if (type(claims["auth_time"]) is not int or not 0 <= now - claims["auth_time"] <= 300
+    if (type(claims["auth_time"]) is not int or not 0 <= now - claims["auth_time"] <= max_age
             or type(claims["exp"]) is not int or type(claims["iat"]) is not int
             or claims["auth_time"] > claims["iat"] or not isinstance(provider, dict)
             or provider.get("sign_in_provider") not in ("password", "google.com")
             or "tenant" in provider or claims["sub"] != current_app.config["FIREBASE_OWNER_UID"]):
         return error(403, "forbidden", "Access is restricted to the owner.")
-    if claims.get("email_verified") is not True or not claims.get("email"):
+    if claims.get("email_verified") is not True or not isinstance(claims.get("email"), str) or not claims["email"]:
         return error(403, "verify_email", "Verify your email before signing in.")
+    return claims
+
+
+def exchange():
+    data = request.get_json(silent=True)
+    claims = check_identity(data.get("idToken") if isinstance(data, dict) else None, 300)
+    if not isinstance(claims, dict):
+        return claims
+    project = current_app.config["FIREBASE_WEB"]["projectId"]
+    now = int(time())
+    info = claims["firebase"]
+    google = info["sign_in_provider"] == "google.com" or bool(info.get("identities", {}).get("google.com"))
     session.clear()
+    session.update(email=claims["email"], google=google, provider=info["sign_in_provider"], signed_in=now)
     session.update(owner=claims["sub"], project=project, expires=min(now + 3600, claims["exp"]))
-    csrf_token()
-    return jsonify(ok=True)
+    return jsonify(ok=True, csrf=csrf_token())
+
+
+def require_confirmation():
+    if not current_app.config["FIREBASE_WEB"] or request.endpoint not in {
+        "api.export_csv", "api.backup", "api.restore_backup", "pages.confirm_identity"
+    }:
+        return None
+    auth = request.authorization
+    if not auth or auth.type != "bearer":
+        return error(403, "confirm", "Confirm your identity before continuing.")
+    claims = check_identity(auth.token, 90)
+    if not isinstance(claims, dict):
+        return claims
+    if (claims["sub"] != session.get("owner") or claims["email"] != session.get("email")
+            or claims["auth_time"] < session["signed_in"] - 5):
+        return error(403, "confirm", "Use the signed-in owner account.")
+    return None

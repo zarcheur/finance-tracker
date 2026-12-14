@@ -19,13 +19,18 @@
       </button>
       <div id="more-options" hidden>
         <button id="personalize" data-icon="person">Personalization</button>
+        {% if config.FIREBASE_WEB %}
+        <a href="/security"><span class="nl" data-icon="shield">Security Center</span></a>
+        <a href="/security#data"><span class="nl" data-icon="download">Backup and recovery</span></a>
+        {% else %}
         <button id="backups" data-icon="download">Backup and recovery</button>
+        {% endif %}
         <button id="changes" data-icon="list">What’s new and sync</button>
         <a href="/offline"><span class="nl" data-icon="pencil">Manual entry</span></a>
         <button id="install" data-icon="download" hidden>Install app</button>
         <button id="appearance" data-icon="palette" aria-haspopup="dialog">Appearance</button>
-        <a id="export" download><span class="nl" data-icon="download">Export this month (CSV)</span></a>
-        <a href="/api/export.csv" download><span class="nl" data-icon="download">Export everything (CSV)</span></a>
+        <a id="export" {% if not config.FIREBASE_WEB %}download{% endif %}><span class="nl" data-icon="download">Export this month (CSV)</span></a>
+        <a {% if config.FIREBASE_WEB %}href="/security#data"{% else %}href="/api/export.csv" download{% endif %}><span class="nl" data-icon="download">Export everything (CSV)</span></a>
         <form action="{{ url_for('pages.logout') }}" method="post">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button data-icon="logout">Log out</button>

@@ -2,4 +2,4 @@
 export {initializeApp} from "firebase/app";
 export {initializeAuth, inMemoryPersistence, browserPopupRedirectResolver,
   GoogleAuthProvider, signInWithEmailAndPassword, signInWithPopup,
-  linkWithPopup, signOut, sendEmailVerification, sendPasswordResetEmail} from "firebase/auth";
+  linkWithPopup, updatePassword, signOut, sendEmailVerification, sendPasswordResetEmail} from "firebase/auth";

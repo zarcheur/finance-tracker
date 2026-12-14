@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block page %}
+<link rel="stylesheet" href="/static/css/security.css">
+<main class="center" data-web='{{ web|tojson }}'>
+  <header>
+    <a href="/" class="brand"><span class="brand-logo" data-symbol="trend"></span>Finance Tracker</a>
+    <a href="/">Back to tracker →</a>
+  </header>
+  <div class="workspace">
+    <nav aria-label="Security Center">
+      <a href="#security" data-symbol="shield">Security</a>
+      <a href="#account" data-symbol="person">Account</a>
+      <a href="#data" data-symbol="download">Data</a>
+      <form action="/logout" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button data-symbol="logout">Sign out</button>
+      </form>
+    </nav>
+    <div class="panes">
+      <section id="security">
+        <h1>Security Center</h1>
+        <p>Manage how you access your tracker.</p>
+        <article class="card">
+          <h2>Sign-in methods</h2>
+          <div class="item"><div><b>Email and password</b><small id="email">{{ session.email }}</small></div>
+            <button data-action="password">Set or change password</button></div>
+          <div class="item"><div><b>Google</b><small>{{ 'Linked to your owner account' if session.google else 'Use Google with this same ledger' }}</small></div>
+            {% if session.google %}<strong>Linked</strong>{% else %}<button data-action="link">Link Google</button>{% endif %}</div>
+        </article>
+        <article class="card">
+          <h2>Identity confirmation</h2>
+          <p>Confirm your identity before changing sign-in methods, exporting records or restoring a backup.</p>
+          <a href="#data">Manage financial data →</a>
+        </article>
+      </section>
+      <section id="account" hidden>
+        <h1>Account</h1><p>Manage your private workspace.</p>
+        <article class="card">
+          <h2>Owner profile</h2>
+          <div class="item"><div><b>{{ session.email }}</b><small>Owner access only</small></div><strong>Verified</strong></div>
+          <div class="item"><div><b>Public registration</b><small>Only your approved account can open this tracker.</small></div><strong>Closed</strong></div>
+        </article>
+        <article class="card">
+          <h2>This session</h2>
+          <div class="item"><div><b>{{ 'Google' if session.provider == 'google.com' else 'Email and password' }}</b>
+            <small>Signed in <time data-time="{{ session.signed_in }}"></time></small></div>
+            <a href="#security">Manage sign-in →</a></div>
+          <small>Expires <time data-time="{{ session.expires }}"></time> · Manila time</small>
+        </article>
+      </section>
+      <section id="data" hidden>
+        <h1>Financial data</h1><p>Keep downloads private. Each action requires confirmation.</p>
+        <article class="card">
+          <h2>Export transactions</h2>
+          <div class="item"><label>Month <input class="q" id="month-choice" type="month" required></label><button data-action="month">Export month (CSV)</button></div>
+          <div class="item"><b>All transactions</b><button data-action="all">Export everything (CSV)</button></div>
+        </article>
+        <article class="card">
+          <h2>Backup and recovery</h2>
+          <div class="item"><div><b>Ledger backup</b><small>Includes deleted records. Sync all devices first.</small></div><button data-action="backup">Download JSON</button></div>
+          <form id="restore">
+            <p>Restoring replaces your ledger. Save a current copy first. Use a signed backup from version 2.4 or later for this account and installation.</p>
+            <input type="file" id="file" accept=".json" aria-label="Ledger backup" required>
+            <div class="item"><label>Type RESTORE to replace your records<input class="q" required pattern="RESTORE" autocomplete="off"></label><button>Restore ledger</button></div>
+          </form>
+        </article>
+      </section>
+      <p role="status" id="status"></p>
+    </div>
+  </div>
+</main>
+<dialog id="verify" aria-labelledby="heading">
+  <form id="challenge">
+    <h2 id="heading">Confirm your identity</h2>
+    <p id="reason"></p>
+    {% for id,label in [('current','Password'),('next','New password'),('repeat','Repeat new password')] %}
+    <div id="{{ id }}-field">
+      <label for="{{ id }}">{{ label }}</label>
+      <div class="secret"><input class="q" type="password" id="{{ id }}" autocomplete="{{ 'current' if id == 'current' else 'new' }}-password" required>
+        <button type="button" aria-label="Show password"></button></div>
+    </div>
+    {% endfor %}
+    <p role="alert" id="failure"></p>
+    <button class="primary" id="submit">Confirm</button>
+    {% if session.google %}<button type="button" id="google">Confirm with Google</button>{% endif %}
+    <button id="cancel" type="button">Cancel</button>
+  </form>
+</dialog>
+<script type="module" src="/static/js/security.js"></script>
+{% endblock %}

@@ -98,3 +98,52 @@ def test_missing_owner(app, monkeypatch):
     monkeypatch.setenv("FIREBASE_OWNER_UID", "")
     with pytest.raises(ValueError, match="Firebase"):
         create_app()
+
+
+def sign_in(client, **changes):
+    assert client.post("/login", json={"idToken":token(**changes)}).status_code == 200
+    with client.session_transaction() as s:
+        client.environ_base["HTTP_X_CSRF_TOKEN"] = s["csrf_token"]
+
+
+def test_security_center(client):
+    assert client.get("/security").location == "/login"
+    sign_in(client, firebase={"sign_in_provider":"password","identities":{"google.com":["example"]}})
+    page = client.get("/security")
+    assert page.status_code == 200 and "owner@example.com" in page.text
+    assert "Linked to your owner account" in page.text and UID not in page.text
+    assert page.headers["Cache-Control"] == "no-store"
+    assert "identitytoolkit.googleapis.com" in page.headers["Content-Security-Policy"]
+    assert "identitytoolkit.googleapis.com" not in client.get("/").headers["Content-Security-Policy"]
+    assert "Security Center" in client.get("/").text
+
+
+@pytest.mark.parametrize("path,method", [
+    ("/api/export.csv","GET"), ("/api/backup","GET"),
+    ("/api/backup/restore","POST"), ("/api/security/confirm","POST"),
+])
+def test_sensitive_action_requires_recent_owner(client, path, method):
+    sign_in(client)
+    assert client.open(path, method=method).status_code == 403
+    for changes in [dict(sub="another"), dict(email="changed@example.com"), dict(email_verified=False),
+                    dict(auth_time=int(time())-120)]:
+        headers = {"Authorization":"Bearer " + token(**changes)}
+        assert client.open(path, method=method, headers=headers).status_code == 403
+    headers = {"Authorization":"Bearer " + token(firebase={"sign_in_provider":"google.com"})}
+    if method == "POST":
+        assert client.post(path, headers={**headers,"X-CSRF-Token":"wrong"}).status_code == 403
+    if path.endswith("/restore"):
+        snapshot = client.get("/api/backup", headers=headers).json
+        assert client.post(path, headers=headers, json=dict(snapshot,confirm="RESTORE")).status_code == 200
+    else:
+        assert client.open(path, method=method, headers=headers).status_code in (200,204)
+    assert client.get("/api/backup").status_code == 403
+
+
+def test_link_refreshes_provider_status(client):
+    response = client.post("/login", json={"idToken":token()})
+    assert "Link Google" in client.get("/security").text
+    linked = token(firebase={"sign_in_provider":"password","identities":{"google.com":["demo"]}})
+    result = client.post("/login", headers={"X-CSRF-Token":response.json["csrf"]}, json={"idToken":linked})
+    assert result.status_code == 200
+    assert "Linked to your owner account" in client.get("/security").text

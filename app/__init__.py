@@ -3,6 +3,7 @@ from sqlalchemy import inspect
 
 from .config import settings
 from .extensions import db
+from .firebase import require_confirmation
 from .routes.api import api
 from .routes import wallet, payables, reports, backup  # Register ledger endpoints on the API blueprint.
 from .routes.pages import pages
@@ -14,6 +15,7 @@ def create_app(*, initialize_tables: bool = True) -> Flask:
     app.config.from_mapping(settings())
     db.init_app(app)
     init_security(app)
+    app.before_request(require_confirmation)
     app.register_blueprint(pages)
     app.register_blueprint(api)
     if initialize_tables:

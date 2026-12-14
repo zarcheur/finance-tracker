@@ -1,4 +1,5 @@
 const paths = {
+  "shield": "M12 2l9 4v5q0 7-9 11Q3 18 3 11V6z M8 12l3 3 5-6",
   "trend": "M3 17l6-6 4 4 8-10M15 5h6v6",
   "overview": "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   "exchange": "M3 7h17l-4-4 M21 17H4l4 4",

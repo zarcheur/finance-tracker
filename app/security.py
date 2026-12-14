@@ -82,7 +82,7 @@ def secure(response: Response) -> Response:
     headers = response.headers
     headers["Content-Security-Policy"] = CSP
     web = current_app.config["FIREBASE_WEB"]
-    if web and request.endpoint == "pages.login" and response.mimetype == "text/html":
+    if web and request.endpoint in {"pages.login", "pages.security_center"} and response.mimetype == "text/html":
         domain = "https://" + web["authDomain"]
         headers["Content-Security-Policy"] = (
             CSP.replace("script-src 'self'", "script-src 'self' https://apis.google.com")
