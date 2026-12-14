@@ -133,7 +133,7 @@ export function personalize(state, refresh) {
   document.querySelector("#backups").onclick=()=>backup();
   document.querySelector("#changes").onclick=async()=>{
     const body=el("div");
-    body.append(el("p","","Development · Custom dashboards, wallet history, transaction timelines, payment warnings and interactive reports."),
+    body.append(el("p","","2.3.0 · Custom dashboards, wallet history, projected funds, repeat transactions, amount filters and privacy controls."),
       el("p","","2.2.0 · Payables, allocations and recurring schedules."),
       el("p","","2.1.0 · Wallets, transfers and spending overview."));
     openModal("What’s new",body);

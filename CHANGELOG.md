@@ -1,6 +1,6 @@
 # Finance Tracker releases
 
-## 2.3 · In development
+## 2.3.0 · Personalized dashboard and transaction tools · 2026-12-14
 
 - Review projected funds after open payables, repeat income or expenses, filter by amount and see a personal greeting.
 - Customize Overview, compare periods and inspect daily balances, cash flow, spending and payment warnings.
