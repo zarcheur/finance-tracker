@@ -17,6 +17,11 @@ const csrf = document.querySelector('meta[name="csrf-token"]').content;
 let month, finish;
 const prompts = {
   password:"Confirm before setting a new password.",
+  revoke:"Sign out the selected browser session and forget its remembered status.",
+  others:"Sign out all other sessions and forget those browsers.",
+  trust:"Remember this browser for 30 days. Only do this on a private device.",
+  forget:"Remove this browser from the remembered list.",
+  timeout:"Change your automatic lock interval.",
   link:"Enter your password to link a Google account.",
   month:"Export transactions for the selected month.",
   all:"Export all transactions.",
@@ -71,6 +76,14 @@ async function authorized(path, user, method="GET", body) {
   }
   return response;
 }
+async function reportChange(proof) {
+  // Firebase may rotate credentials during the change. Use the recent pre-change proof.
+  try {
+    await authorized("/api/security/manage",{getIdToken:()=>proof},"POST",{action});
+  } catch {
+    throw Error("The sign-in method changed, but sessions could not be cleared. Sign out all other sessions.");
+  }
+}
 async function perform(useGoogle) {
   if (stage !== "confirm" && Date.now() - confirmedAt > 90000) {
     await signOut(auth);
@@ -82,13 +95,17 @@ async function perform(useGoogle) {
     if (next.length < 12) throw Error("Use at least 12 characters.");
     if (next !== byId("repeat").value) throw Error("Passwords do not match.");
     await authorized("/api/security/confirm",auth.currentUser,"POST");
+    const proof = await auth.currentUser.getIdToken();
     await updatePassword(auth.currentUser,next);
+    await reportChange(proof);
     await signOut(auth);
     finish("logout");
     return;
   }
   if (stage === "link") {
+    const proof = await auth.currentUser.getIdToken();
     await linkWithPopup(auth.currentUser,google);
+    await reportChange(proof);
     await signOut(auth);
     finish("logout");
     return;
@@ -100,6 +117,12 @@ async function perform(useGoogle) {
     await authorized("/api/security/confirm",user,"POST");
     confirmedAt = Date.now();
     display(action);
+    return;
+  }
+  if (["revoke","others","trust","forget","timeout"].includes(action)) {
+    await authorized("/api/security/manage",user,"POST",{action,target:snapshot});
+    await signOut(auth);
+    finish("managed");
     return;
   }
   if (action === "restore") {

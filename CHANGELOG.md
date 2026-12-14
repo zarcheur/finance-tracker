@@ -4,6 +4,7 @@
 
 - Sign in with Google or email and password through Firebase for one approved owner.
 - Manage sign-in methods in the Security Center and confirm identity for exports, backup downloads and restores in Firebase mode.
+- Review browser sessions and activity, revoke remote sessions, set auto-lock and hide balances on sign-in.
 - Scope records, retry keys, exports and signed backups to the owner.
 - Copy a 2.3 ledger into a separate empty database with a [verified migration and rollback procedure](tools/firebase/MIGRATION.md).
 

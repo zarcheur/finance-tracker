@@ -1,6 +1,7 @@
 from flask import Flask
 from sqlalchemy import inspect
 
+from .access import access as access_blueprint
 from .config import settings
 from .extensions import db
 from .firebase import require_confirmation
@@ -16,6 +17,7 @@ def create_app(*, initialize_tables: bool = True) -> Flask:
     db.init_app(app)
     init_security(app)
     app.before_request(require_confirmation)
+    app.register_blueprint(access_blueprint)
     app.register_blueprint(pages)
     app.register_blueprint(api)
     if initialize_tables:

@@ -63,6 +63,9 @@ def confirm_identity():
 
 @pages.post("/logout")
 def logout() -> Response:
+    from ..access import end_session
+    if authenticated():
+        end_session("Signed out")
     session.clear()
     return redirect(url_for("pages.login"))
 

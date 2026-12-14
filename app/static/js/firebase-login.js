@@ -56,11 +56,14 @@ async function enter() {
 async function exchange(result) {
   const user = result.user;
   password.value = "";
+  let idle = 300;
+  try { idle = Number(localStorage.getItem("ft.idle") ?? 300); } catch {}
+  if (![60,300,900,1800,0].includes(idle)) idle = 300;
   const response = await fetch("/login", {
     method: "POST",
     headers: {"Content-Type": "application/json",
       "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]').content},
-    body: JSON.stringify({idToken: await user.getIdToken()}),
+    body: JSON.stringify({idle,idToken: await user.getIdToken()}),
   });
   const data = await response.json();
   if (!response.ok || !data.ok) {
@@ -69,6 +72,7 @@ async function exchange(result) {
     else await signOut(auth);
     return;
   }
+  try { localStorage.removeItem("ft.locked"); } catch {}
   if (!user.providerData.some(provider => provider.providerId === "google.com")) {
     document.querySelector('meta[name="csrf-token"]').content = data.csrf;
     form.hidden = true;

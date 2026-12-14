@@ -59,9 +59,10 @@ def authenticated() -> bool:
     web = current_app.config["FIREBASE_WEB"]
     if not web:
         return session.get("logged_in") is True
+    from .access import valid_session
     return (session.get("owner") == current_app.config["FIREBASE_OWNER_UID"]
             and session.get("project") == web["projectId"]
-            and session.get("expires", 0) > time())
+            and session.get("expires", 0) > time() and valid_session())
 
 
 def protect() -> Response | None:

@@ -7,6 +7,7 @@ from flask import current_app, jsonify, request
 from sqlalchemy import Date, DateTime, select, text
 
 from ..extensions import db
+from ..access import record
 from ..ownership import owner_id
 from ..models import (Allocation, Movement, Payable, Payment, SyncReceipt, Transaction,
                       Wallet, WalletAssignment, WalletProfile, utc_now)
@@ -34,6 +35,9 @@ def backup():
         ]
     result = jsonify(snapshot=snapshot, signature=signature(snapshot))
     result.headers["Content-Disposition"] = 'attachment; filename="finance-ledger.json"'
+    if current_app.config["FIREBASE_WEB"]:
+        record(db.session, "Backup downloaded")
+        db.session.commit()
     return result
 
 
@@ -72,5 +76,7 @@ def restore_backup():
                 "SELECT setval(seq, greatest(nextval(seq), :highest)) "
                 "FROM (SELECT pg_get_serial_sequence(:name, 'id')::regclass AS seq) s"
             ), {"highest": max(r["id"] for r in rows), "name": table.name})
+    if current_app.config["FIREBASE_WEB"]:
+        record(db.session, "Ledger restored")
     db.session.commit()
     return jsonify(restored=True)

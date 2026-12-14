@@ -1,3 +1,4 @@
+import {setupAccess} from "./access.js";
 import {setupSettings} from "./settings.js";
 import {personalize} from "./personalization.js";
 import {refreshPayables} from "./views/payables.js";
@@ -68,7 +69,7 @@ document.querySelector("#profile").onclick = () => {
   more.click();
   options.querySelector("[data-edit-name]").click();
 };
-setupData(more,options,state);
+setupAccess(more,options,setupData(more,options,state));
 setupSettings(more,options);
 function drawer(open) {
   if (!open && options.open) options.close();

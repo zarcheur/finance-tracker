@@ -11,6 +11,11 @@
         <div class="settings-sub">
           <button data-jump="info" data-terms="name avatar profile emoji">Account info</button>
           <button data-jump="security" data-terms="password login google sign-in">Password &amp; security</button>
+          {% if config.FIREBASE_WEB %}
+          <button data-jump="lock" data-terms="auto timer hide balances privacy inactivity">App lock</button>
+          <button data-jump="devices" data-terms="remember trusted browsers revoke sign out">Devices &amp; sessions</button>
+          <button data-jump="activity" data-terms="history events">Security activity</button>
+          {% endif %}
           <button data-jump="status" data-terms="session verified owner">Account status</button>
         </div>
         <button data-pane="preferences" data-icon="palette" data-terms="appearance skin theme dark light sage classic sakura warm mode wallet category keywords size text compact start personalization emoji">Preferences</button>
@@ -65,6 +70,7 @@
             <div class="settings-row"><b>Password</b><span>Managed by the server</span></div>
             {% endif %}
           </section>
+          {% if config.FIREBASE_WEB %}{% include "_devices.html" %}{% endif %}
           <section id="settings-status">
             <h3>Account status</h3>
             <div class="settings-row">

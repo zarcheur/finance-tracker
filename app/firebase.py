@@ -57,15 +57,21 @@ def exchange():
     now = int(time())
     info = claims["firebase"]
     google = info["sign_in_provider"] == "google.com" or bool(info.get("identities", {}).get("google.com"))
+    from .access import create_session, TIMEOUTS
+    timeout = data.get("idle", 300)
+    if type(timeout) is not int or timeout not in TIMEOUTS:
+        return error(400, "invalid", "Invalid lock interval.")
+    previous = session.get("sid", "")
     session.clear()
     session.update(email=claims["email"], google=google, provider=info["sign_in_provider"], signed_in=now)
     session.update(owner=claims["sub"], project=project, expires=min(now + 3600, claims["exp"]))
+    create_session(previous, timeout)
     return jsonify(ok=True, csrf=csrf_token())
 
 
 def require_confirmation():
     if not current_app.config["FIREBASE_WEB"] or request.endpoint not in {
-        "api.export_csv", "api.backup", "api.restore_backup", "pages.confirm_identity"
+        "api.export_csv", "api.backup", "api.restore_backup", "pages.confirm_identity", "access.manage"
     }:
         return None
     auth = request.authorization

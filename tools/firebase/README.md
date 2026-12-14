@@ -1,4 +1,4 @@
-# Owner sign-in · 2.4C development
+# Owner sign-in · 2.4D development
 
 Flask supports one owner. Do not use this build for public registration or
 point a development instance at production data. The server scopes records and backups to the verified owner. Browser
@@ -57,18 +57,43 @@ Firebase mode stop startup. The legacy password cannot sign in in this mode.
 The browser uses in-memory Firebase state. Flask verifies a fresh RS256 ID
 token against Google's signing keys, issuer, audience, provider, email
 verification and owner UID, then rotates CSRF state. The signed browser
-session expires at the earlier of token expiry and one hour. This phase has
-no server-side session revocation. A password reset or account disable
-may leave an existing app session usable until expiry. Per-device revocation
-and multi-user browser isolation are separate follow-up work.
+session expires at the earlier of token expiry and one hour. Every protected request checks a server-side session record.
+Old cookies from earlier builds require a fresh login. The three new
+security tables are created on startup and excluded from financial backups.
+External Firebase password resets and provider-side account changes are
+not monitored. Use the app to revoke sessions as well.
 
 ## Security Center
 
 In Firebase mode, open **Settings → Account**. This pane shows
 the verified email, sign-in method and current session times. Password & security
 lets the owner link Google or set a password of at least 12 characters.
-Both changes sign out the current browser. Passwords go directly to Firebase.
-Other signed sessions remain valid until expiry.
+Passwords go directly to Firebase. After either change the client reports
+success to the server, which ends all tracker sessions and clears remembered
+browsers. The activity entry is a client report, not an independent Firebase
+audit. Network interruption before the report can prevent revocation.
+
+### App lock, sessions and activity
+
+- Auto-lock defaults to five minutes. Choose one, five, fifteen or thirty
+  minutes, or Never. The one-hour absolute limit still applies. Activity
+  updates the server at most every ten seconds. Manual and background locks
+  hide the page and end the app session. Offline locking can only hide it
+  locally until the server is reachable or the session expires.
+- Background locking is optional. Switching tabs or opening another app
+  may also interrupt a Google authentication popup. Unlock by signing in
+  again. Submit pending drafts before locking.
+- Enable balance hiding for new sign-ins on this browser. This masks amounts
+  visually. Browser storage and offline entries remain single-owner.
+- Devices are browser sessions, labeled using the browser user agent.
+  A verified owner can end one or all other sessions. Protected requests
+  are rejected after revocation. Visible idle pages poll every 45 seconds
+  and check again when brought to the foreground.
+- Remember a browser for 30 days with an HTTP-only random cookie. Only a
+  hash is stored in the database. Recognition does not extend access or
+  skip identity checks. Forgetting a browser removes recognition only.
+- Security activity shows up to 30 recent events for the last 30 days.
+  Older events and expired records are cleaned up at the next login.
 
 Data & sync offers monthly and full CSV exports, JSON backups and ledger restore.
 The browser prompts for each action. The server requires a signed-in

@@ -1151,3 +1151,11 @@ body.compact .tx-row{min-height:40px;padding-block:6px}
   .pay-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
   .pay-summary b{font-size:1rem}
 }
+
+/* Owner sessions */
+.settings-row>:only-child{margin-left:0}
+#settings-devices .settings-row,#activity-list .settings-row{border-bottom:1px solid var(--line);font-size:15px}
+#activity-list{max-height:320px;overflow:auto;overscroll-behavior:contain}
+#settings-devices :is(#remember-device,#end-others){margin-top:12px}
+#settings-devices #access-status:empty{display:none}
+#settings-lock small{max-width:34ch}

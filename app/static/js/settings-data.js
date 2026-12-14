@@ -27,14 +27,20 @@ export function setupData(trigger,dialog,state) {
       rail.inert=menu.disabled=scroll.hidden=false;
       if(dialog.open) previous?.focus({preventScroll:true});
     }
-    if(event==="logout") rail.querySelector("form").requestSubmit();
+    if(event==="logout") {
+      try { localStorage.removeItem("ft.entry"); localStorage.removeItem("ft.wallets"); } catch {}
+      location.replace("/login");
+    }
     if(event==="restored") {
       restore.reset();
       restore.closest("details").open=false;
       result.textContent="Ledger restored.";
       dialog.dispatchEvent(new Event("ledger-restored"));
     }
-    if(event==="download") result.textContent="Download started.";
+    if(event==="download") {
+      result.textContent="Download started.";
+      dialog.dispatchEvent(new Event("security-refresh"));
+    }
   }
   if(panel) {
     panel.querySelector("button").onclick=()=>finish("cancel");
@@ -45,7 +51,7 @@ export function setupData(trigger,dialog,state) {
   }
   dialog.addEventListener("close",()=>restore.reset());
 
-  function start(action,snapshot) {
+  function start(action,snapshot,completed) {
     if(action==="month" && !month.reportValidity())return;
     result.textContent="";
     if(!panel) {
@@ -85,6 +91,7 @@ export function setupData(trigger,dialog,state) {
           setTimeout(()=>URL.revokeObjectURL(link.href),30000);
         }
         finish(event);
+        if(event==="managed")completed?.();
       });
     };
     panel.append(child);
@@ -111,4 +118,5 @@ export function setupData(trigger,dialog,state) {
       result.textContent=error instanceof SyntaxError?"Invalid backup file.":error.message;
     } finally {restore.inert=false;}
   };
+  return start;
 }
