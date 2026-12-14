@@ -1,0 +1,36 @@
+  <form id="quick-form" hidden>
+    <label>Amount (₱)
+      <input class="q" id="quick-amount" inputmode="decimal" placeholder="0.00" required>
+    </label>
+    <label>Type
+      <select class="q" id="quick-type">
+        <option value="expense">Expense</option>
+        <option value="income">Income</option>
+        <option value="transfer">Transfer</option>
+      </select>
+    </label>
+    <label>Wallet
+      <select class="q" id="quick-wallet"></select>
+    </label>
+    <label hidden>To wallet
+      <select class="q" id="quick-target"></select>
+    </label>
+    <label hidden>Transfer fee (₱)
+      <input class="q" id="quick-fee" inputmode="decimal" placeholder="0.00">
+    </label>
+    <label>Category
+      <select class="q" id="quick-category" required>
+        {% for slug, category in categories.items() %}
+        <option value="{{ slug }}" data-kind="{{ category.kind }}">{{ category.emoji }} {{ category.label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Date
+      <input class="q" type="date" id="quick-date" min="0001-01-01" required>
+    </label>
+    <label>Description
+      <input class="q" id="quick-description" maxlength="200" required placeholder="Lunch">
+    </label>
+    <button class="pri" type="submit">Save transaction</button>
+    <span role="status" id="quick-feedback"></span>
+  </form>

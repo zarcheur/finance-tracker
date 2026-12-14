@@ -38,12 +38,19 @@ def login() -> Response:
 
 
 @pages.get("/security")
+def settings_shortcut():
+    if not authenticated():
+        return redirect("/login")
+    return make_response(render_template("index.html", categories=CATEGORIES, show_settings=True))
+
+
+@pages.get("/security/confirm")
 def security_center():
     web = current_app.config["FIREBASE_WEB"]
     if not web:
         return redirect("/")
     if not authenticated() or not session.get("email"):
-        return redirect("/login")
+        return Response(status=401)
     return make_response(render_template("security.html", web=web))
 
 

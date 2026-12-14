@@ -13,14 +13,20 @@ const target = document.querySelector("#quick-target");
 const fee = document.querySelector("#quick-fee");
 formatPesoInput(amount);
 formatPesoInput(fee);
-const wallets = cachedWallets();
-wallet.add(new Option("Unassigned", ""));
-target.add(new Option("Choose wallet", ""));
-for (const w of wallets) {
-  wallet.add(new Option(w.name, w.id, w.default, w.default));
-  target.add(new Option(w.name, w.id));
+let wallets;
+function loadWallets() {
+  wallets = cachedWallets();
+  wallet.replaceChildren();
+  target.replaceChildren();
+  wallet.add(new Option("Unassigned", ""));
+  target.add(new Option("Choose wallet", ""));
+  for (const w of wallets) {
+    wallet.add(new Option(w.name, w.id, w.default, w.default));
+    target.add(new Option(w.name, w.id));
+  }
+  type.querySelector("option[value=transfer]").disabled = wallets.length < 2;
+  filter();
 }
-type.querySelector("option[value=transfer]").disabled = wallets.length < 2;
 const feedback = document.querySelector("#quick-feedback");
 const button = form.querySelector("button");
 
@@ -28,7 +34,7 @@ function connection() {
   let enabled = false;
   try { enabled = localStorage.getItem("ft.entry") === "enabled"; } catch { /* Storage disabled. */ }
   form.hidden = !enabled;
-  document.querySelector("#return").hidden = !navigator.onLine;
+  if (document.querySelector("#return")) document.querySelector("#return").hidden = !navigator.onLine;
   document.querySelector("#connection").textContent = !enabled ? "Log in online to enable offline entry." :
     navigator.onLine ? "Connected. Entries will sync to your tracker." :
       "Offline. Enter the details manually, then reconnect to sync.";
@@ -86,6 +92,11 @@ form.addEventListener("submit", async event => {
   }
 });
 for (const event of ["online", "offline", "storage", "pageshow"]) window.addEventListener(event, connection);
-filter();
+loadWallets();
 connection();
-setupSync();
+const manual = document.querySelector("#manual-settings");
+if (manual) {
+  manual.addEventListener("toggle",()=>{
+    if (manual.open && !amount.value && !description.value) loadWallets();
+  });
+} else setupSync();

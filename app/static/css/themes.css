@@ -131,11 +131,11 @@
   accent-color:var(--ok)
 }
 :root[data-skin=sage][data-theme=dark] .expense-body{--b-health:#8eae67}
-[data-skin=sage][data-theme=dark] :is(button.pri,button.on,nav#nav a.on,#theme-picker,.spendable,#bnav a.on){
+[data-skin=sage][data-theme=dark] :is(button.pri,button.on,nav#nav a.on,#theme-picker,#bnav a.on){
   background:var(--forest);color:#f2f7ef;border-color:#59785d
 }
 [data-skin=sage][data-theme=dark] .spendable{
-  background:repeating-radial-gradient(circle at 120% 130%,transparent 0 15px,#ffffff19 16px 17px),#32734e
+  background-color:var(--forest);color:#f2f7ef;border-color:#59785d
 }
 [data-skin=sage][data-theme=dark] .spendable button{color:white}
 [data-skin=sage][data-theme=dark] .wallet-icon.surplus{background:var(--forest)}

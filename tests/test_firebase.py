@@ -109,13 +109,18 @@ def sign_in(client, **changes):
 def test_security_center(client):
     assert client.get("/security").location == "/login"
     sign_in(client, firebase={"sign_in_provider":"password","identities":{"google.com":["example"]}})
-    page = client.get("/security")
+    page = client.get("/security/confirm")
     assert page.status_code == 200 and "owner@example.com" in page.text
-    assert "Linked to your owner account" in page.text and UID not in page.text
+    assert "Confirm with Google" in page.text and UID not in page.text
     assert page.headers["Cache-Control"] == "no-store"
     assert "identitytoolkit.googleapis.com" in page.headers["Content-Security-Policy"]
     assert "identitytoolkit.googleapis.com" not in client.get("/").headers["Content-Security-Policy"]
-    assert "Security Center" in client.get("/").text
+    home = client.get("/")
+    assert "Security Center" in home.text and 'href="/security' not in home.text
+    assert "frame-ancestors 'self'" in page.headers["Content-Security-Policy"]
+    assert "frame-ancestors 'none'" in home.headers["Content-Security-Policy"]
+    assert 'data-secure="password"' in home.text and 'data-secure="backup"' in home.text
+    assert 'data-open' in client.get("/security").text
 
 
 @pytest.mark.parametrize("path,method", [
@@ -146,4 +151,4 @@ def test_link_refreshes_provider_status(client):
     linked = token(firebase={"sign_in_provider":"password","identities":{"google.com":["demo"]}})
     result = client.post("/login", headers={"X-CSRF-Token":response.json["csrf"]}, json={"idToken":linked})
     assert result.status_code == 200
-    assert "Linked to your owner account" in client.get("/security").text
+    assert "Linked" in client.get("/security").text

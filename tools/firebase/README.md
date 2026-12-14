@@ -64,13 +64,13 @@ and multi-user browser isolation are separate follow-up work.
 
 ## Security Center
 
-In Firebase mode, open **Settings → Security Center**. Account shows
-the verified email, sign-in method and current session times. Security
+In Firebase mode, open **Settings → Account**. This pane shows
+the verified email, sign-in method and current session times. Password & security
 lets the owner link Google or set a password of at least 12 characters.
 Both changes sign out the current browser. Passwords go directly to Firebase.
 Other signed sessions remain valid until expiry.
 
-Data offers monthly and full CSV exports, JSON backups and ledger restore.
+Data & sync offers monthly and full CSV exports, JSON backups and ledger restore.
 The browser prompts for each action. The server requires a signed-in
 owner session plus a matching verified Firebase bearer token with a sign-in
 time within 90 seconds. Tokens can be reused within that window. Never log

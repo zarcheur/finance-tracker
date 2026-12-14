@@ -59,10 +59,14 @@ function choices(key, values) {
   return field;
 }
 
-export function openAppearanceDialog() {
+export function appearanceControls() {
   const content = document.createDocumentFragment();
   content.append(choices("skin", skins), choices("mode", modes));
-  openModal("Appearance", content);
+  return content;
+}
+
+export function openAppearanceDialog() {
+  openModal("Appearance", appearanceControls());
 }
 
 applyAppearance();

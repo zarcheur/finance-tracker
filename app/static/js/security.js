@@ -1,12 +1,11 @@
 import {icon} from "./icons.js";
 import {pendingCount} from "./queue.js";
-import {today} from "./format.js";
 import {initializeApp, initializeAuth, inMemoryPersistence, browserPopupRedirectResolver,
   GoogleAuthProvider, signInWithEmailAndPassword, signInWithPopup, linkWithPopup,
   signOut, updatePassword} from "../vendor/firebase-13.5.0.js";
 
 const byId = id => document.getElementById(id);
-const auth = initializeAuth(initializeApp(JSON.parse(document.querySelector(".center").dataset.web)), {
+const auth = initializeAuth(initializeApp(JSON.parse(byId("verify").dataset.web)), {
   persistence: inMemoryPersistence, popupRedirectResolver: browserPopupRedirectResolver,
 });
 const google = new GoogleAuthProvider();
@@ -14,28 +13,8 @@ google.setCustomParameters({prompt:"select_account"});
 const dialog = byId("verify");
 const form = byId("challenge");
 const csrf = document.querySelector('meta[name="csrf-token"]').content;
-const month = byId("month-choice");
-month.value = new URLSearchParams(location.search).get("month") || "";
-if (!month.value) month.value = today().slice(0,7);
-for (const element of document.querySelectorAll("[data-symbol]")) element.prepend(icon(element.dataset.symbol));
-for (const time of document.querySelectorAll("time")) {
-  time.textContent = new Date(Number(time.dataset.time)*1000).toLocaleString("en-PH", {
-    timeZone:"Asia/Manila",dateStyle:"medium", timeStyle:"short",
-  });
-}
-function switchTab() {
-  const tab = ["#account","#data"].includes(location.hash) ? location.hash : "#security";
-  for (const panel of document.querySelectorAll(".panes section")) panel.hidden = "#" + panel.id !== tab;
-  for (const link of document.querySelectorAll(".workspace nav a")) {
-    if (link.hash === tab) link.setAttribute("aria-current","page");
-    else link.removeAttribute("aria-current");
-  }
-  byId("status").textContent = "";
-  window.scrollTo(0,0);
-}
-window.addEventListener("hashchange",switchTab);
-switchTab();
-
+// This document isolates the Firebase SDK from the ledger page.
+let month, finish;
 const prompts = {
   password:"Confirm before setting a new password.",
   link:"Enter your password to link a Google account.",
@@ -69,29 +48,15 @@ function display(step) {
   byId("failure").textContent = "";
   byId("submit").textContent = change ? "Save password" : step === "link" ? "Choose Google account" : "Confirm";
   if (byId("google")) byId("google").hidden = step !== "confirm";
-  if (!dialog.open) dialog.showModal();
+
   form.querySelector("input:enabled, #submit").focus();
 }
-function begin(name) {
-  if (name === "month" && !month.reportValidity()) return;
-  action = name;
-  byId("status").textContent = "";
+window.startConfirmation = (request, done) => {
+  action = request.action;
+  month = request.month;
+  snapshot = request.snapshot;
+  finish = done;
   display("confirm");
-}
-for (const button of document.querySelectorAll("[data-action]")) button.onclick = () => begin(button.dataset.action);
-byId("restore").onsubmit = async event => {
-  event.preventDefault();
-  try {
-    if (await pendingCount()) throw Error("Sync pending entries before restoring.");
-    const file = byId("file").files[0];
-    if (file.size > 16*1024*1024) throw Error("Choose a backup under 16 MB.");
-    const data = JSON.parse(await file.text());
-    if (data?.snapshot?.format !== "finance-ledger-v2") throw Error("Choose a signed 2.4 ledger backup.");
-    snapshot = {snapshot:data.snapshot,signature:data.signature,confirm:"RESTORE"};
-    begin("restore");
-  } catch (err) {
-    byId("status").textContent = err instanceof SyntaxError ? "Invalid backup file." : err.message;
-  }
 };
 
 async function authorized(path, user, method="GET", body) {
@@ -101,7 +66,7 @@ async function authorized(path, user, method="GET", body) {
   },body:JSON.stringify(body)});
   if (!response.ok) {
     const data = await response.json();
-    if (data.error?.code === "unauthorized") location.replace("/login");
+    if (data.error?.code === "unauthorized") throw Error("Session expired. Sign in again.");
     throw Error(data.error?.fields?.backup || data.error?.message || "Confirmation failed.");
   }
   return response;
@@ -119,17 +84,17 @@ async function perform(useGoogle) {
     await authorized("/api/security/confirm",auth.currentUser,"POST");
     await updatePassword(auth.currentUser,next);
     await signOut(auth);
-    document.querySelector(".workspace nav form").submit();
+    finish("logout");
     return;
   }
   if (stage === "link") {
     await linkWithPopup(auth.currentUser,google);
     await signOut(auth);
-    document.querySelector(".workspace nav form").submit();
+    finish("logout");
     return;
   }
   const {user} = useGoogle ? await signInWithPopup(auth,google)
-    : await signInWithEmailAndPassword(auth,byId("email").textContent,byId("current").value);
+    : await signInWithEmailAndPassword(auth,dialog.dataset.email,byId("current").value);
   byId("current").value = "";
   if (action === "password" || action === "link") {
     await authorized("/api/security/confirm",user,"POST");
@@ -140,18 +105,13 @@ async function perform(useGoogle) {
   if (action === "restore") {
     if (await pendingCount()) throw Error("Sync pending entries before restoring.");
     await authorized("/api/backup/restore",user,"POST",snapshot);
-    location.replace("/");
+    finish("restored");
     return;
   }
   const backup = action === "backup";
-  const query = action === "month" ? "?month=" + encodeURIComponent(month.value) : "";
+  const query = action === "month" ? "?month=" + encodeURIComponent(month) : "";
   const response = await authorized(backup ? "/api/backup" : "/api/export.csv"+query,user);
-  const download = document.createElement("a");
-  download.href = URL.createObjectURL(await response.blob());
-  download.download = backup ? "finance-ledger.json" : "transactions.csv";
-  download.click();
-  setTimeout(() => URL.revokeObjectURL(download.href),30000);
-  dialog.close();
+  finish("download",await response.blob());
 }
 async function run(useGoogle) {
   if (busy) return;
@@ -176,16 +136,15 @@ async function run(useGoogle) {
     busy = false;
     form.inert = false;
     form.removeAttribute("aria-busy");
-    if (dialog.open) form.querySelector("input:enabled, #submit").focus();
+    if (dialog.isConnected) form.querySelector("input:enabled, #submit").focus();
   }
 }
 form.onsubmit = event => {event.preventDefault(); run(false);};
 if (byId("google")) byId("google").onclick = () => run(true);
-byId("cancel").onclick = () => dialog.close();
-dialog.oncancel = event => {if (busy) event.preventDefault();};
-dialog.onclose = () => {
-  form.reset();
-  snapshot = null;
-  signOut(auth);
-};
-window.addEventListener("pageshow",event => {if (event.persisted) location.reload();});
+byId("cancel").onclick = () => finish("cancel");
+document.addEventListener("keydown",event=>{
+  if(event.key==="Escape" && !busy) {
+    event.preventDefault();
+    finish("cancel");
+  }
+});

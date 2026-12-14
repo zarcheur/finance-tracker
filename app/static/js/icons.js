@@ -1,4 +1,5 @@
 const paths = {
+  "search": "M17 10a7 7 0 1 1-14 0a7 7 0 1 1 14 0M15 15l6 6",
   "shield": "M12 2l9 4v5q0 7-9 11Q3 18 3 11V6z M8 12l3 3 5-6",
   "trend": "M3 17l6-6 4 4 8-10M15 5h6v6",
   "overview": "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",

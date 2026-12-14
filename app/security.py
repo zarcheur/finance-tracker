@@ -90,6 +90,9 @@ def secure(response: Response) -> Response:
                      "https://securetoken.googleapis.com https://apis.google.com " + domain)
             + "; frame-src " + domain
         )
+    if request.endpoint == "pages.security_center" and response.mimetype == "text/html":
+        headers["Content-Security-Policy"] = headers["Content-Security-Policy"].replace(
+            "frame-ancestors 'none'", "frame-ancestors 'self'")
     headers["X-Content-Type-Options"] = "nosniff"
     headers["Referrer-Policy"] = "no-referrer"
     if current_app.config["APP_ENV"] == "production":

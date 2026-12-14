@@ -1,0 +1,127 @@
+<dialog {% if show_settings %}data-open{% endif %} id="more-options" aria-label="Settings">
+  <div class="settings-panel">
+    <aside class="settings-rail">
+      <button class="settings-user" data-edit-name>
+        <span class="settings-avatar"></span>
+        <span><b class="settings-name"></b><small>Edit profile <span data-icon="pencil"></span></small></span>
+      </button>
+      <label class="settings-search"><span data-icon="search"></span><input type="search" placeholder="Search settings" aria-label="Search settings"></label>
+      <nav aria-label="Settings sections">
+        <button data-pane="account" data-icon="person">Account</button>
+        <div class="settings-sub">
+          <button data-jump="info" data-terms="name avatar profile emoji">Account info</button>
+          <button data-jump="security" data-terms="password login google sign-in">Password &amp; security</button>
+          <button data-jump="status" data-terms="session verified owner">Account status</button>
+        </div>
+        <button data-pane="preferences" data-icon="palette" data-terms="appearance skin theme dark light sage classic sakura warm mode wallet category keywords size text compact start personalization emoji">Preferences</button>
+        <button data-pane="records" data-icon="download" data-terms="csv export backup restore recovery download transactions privacy install offline manual entry news changes updates">Data &amp; sync</button>
+        <p class="muted" hidden>No matching settings.</p>
+      </nav>
+      <form action="{{ url_for('pages.logout') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button data-icon="logout">Log out</button>
+      </form>
+    </aside>
+    <div class="settings-content">
+      <header>
+        <button class="settings-menu" aria-label="Settings sections" aria-expanded="false" data-icon="menu"></button>
+        <h2 id="settings-title">Account</h2>
+        <button class="settings-close" aria-label="Close settings" data-icon="x" autofocus></button>
+      </header>
+      <div class="settings-scroll">
+        <div data-page="account">
+          <section id="settings-info">
+            <h3>Account info</h3>
+            <div class="settings-row">
+              <span class="settings-avatar"></span>
+              <div><b class="settings-name"></b><small>{{ session.email if config.FIREBASE_WEB else 'Private tracker' }}</small></div>
+              <button data-edit-name>Edit profile</button>
+            </div>
+            <form id="profile-editor" hidden>
+              <label class="settings-row">Display name<input id="profile-name" class="q" autocomplete="nickname" maxlength="40"></label>
+              <label class="settings-row">Profile emoji<input id="profile-emoji" class="q" maxlength="12"></label>
+              <div class="settings-actions"><button type="button" id="profile-cancel">Cancel</button><button class="pri">Save profile</button></div>
+              <small role="alert"></small>
+            </form>
+          </section>
+          <section id="settings-security" aria-label="Security Center">
+            <h3>Password &amp; security</h3>
+            {% if config.FIREBASE_WEB %}
+            <div class="settings-row">
+              <div><b>Password</b><small>Confirm your identity to set or change your password.</small></div>
+              <button data-secure="password">Manage</button>
+            </div>
+            <div class="settings-row"><b>Google sign-in</b>
+              {% if session.google %}<strong data-icon="check">Linked</strong>{% else %}<button data-secure="link">Link Google</button>{% endif %}
+            </div>
+            <details>
+              <summary>Current session</summary>
+              <div class="settings-row">Sign-in method<b>{{ 'Google' if session.provider == 'google.com' else 'Email and password' }}</b></div>
+              <div class="settings-row">Signed in<time data-time="{{ session.signed_in }}"></time></div>
+              <div class="settings-row">Expires<time data-time="{{ session.expires }}"></time></div>
+              <small>Times shown in Manila time.</small>
+            </details>
+            {% else %}
+            <div class="settings-row"><b>Password</b><span>Managed by the server</span></div>
+            {% endif %}
+          </section>
+          <section id="settings-status">
+            <h3>Account status</h3>
+            <div class="settings-row">
+              <span class="settings-badge" data-icon="shield"></span>
+              <div><b>Owner access only</b><small>Public registration is closed.</small></div>
+              <strong data-icon="check">{{ 'Verified' if config.FIREBASE_WEB else 'Private' }}</strong>
+            </div>
+          </section>
+        </div>
+        <div data-page="preferences" hidden>
+          <section><h3>Appearance</h3><div id="settings-theme"></div><div id="display-options"></div></section>
+          <section><h3>Transactions</h3><div id="settings-preferences"></div></section>
+        </div>
+        <div data-page="records" hidden>
+          <section>
+            <h3>Export transactions</h3>
+            <div class="settings-row">
+              <input class="q" type="month" id="month-choice" aria-label="Export month" required>
+              <button data-secure="month">Export month (CSV)</button>
+            </div>
+            <div class="settings-row"><b>All transactions</b><button data-secure="all">Export all (CSV)</button></div>
+          </section>
+          <section>
+            <h3>Backup and recovery</h3>
+            <div class="settings-row"><div><b>Ledger backup</b><small>Includes deleted records. Sync all devices first.</small></div><button data-secure="backup">Download JSON</button></div>
+            <details>
+              <summary>Restore a backup</summary>
+              <form id="restore">
+                <p>This replaces your ledger. Save a current copy and sync all devices first. Use a signed backup from version 2.4 or later for this account.</p>
+                <input type="file" id="backup-file" accept=".json" aria-label="Backup file" required>
+                <label class="settings-row">Type RESTORE to confirm<input class="q" pattern="RESTORE" required autocomplete="off"></label>
+                <button>Restore ledger</button>
+              </form>
+            </details>
+            <small role="status" id="data-result"></small>
+          </section>
+          <section>
+            <h3>App &amp; sync</h3>
+            <div class="settings-row"><span id="sync-info"></span><button id="install" data-icon="download" hidden>Install app</button></div>
+            <details id="manual-settings"><summary>Manual entry</summary>
+              <div class="quick-entry">
+                <p class="muted" id="connection"></p>
+                {% include "_quick_form.html" %}
+              </div>
+            </details>
+            <details><summary>What’s new</summary>
+              <p>2.4 · Owner sign-in, protected backups and account settings.</p>
+              <p>2.3 · Dashboard customization, wallet history, projected funds and repeat transactions.</p>
+              <p>2.2 · Payables, allocations and recurring schedules.</p>
+              <p>2.1 · Wallets, transfers and spending overview.</p>
+            </details>
+          </section>
+        </div>
+      </div>
+      {% if config.FIREBASE_WEB %}
+      <div id="identity-panel" hidden><p role="status">Loading identity confirmation…</p><button>Cancel</button></div>
+      {% endif %}
+    </div>
+  </div>
+</dialog>

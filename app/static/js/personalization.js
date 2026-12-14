@@ -2,11 +2,9 @@ import {prefs, persist} from "./preferences.js";
 import {api} from "./api.js";
 import {pendingCount} from "./queue.js";
 import {el} from "./transaction-ui.js";
-import {openModal} from "./modal.js";
-import {toast} from "./toast.js";
 
 function field(form, title, input) {
-  const label=el("label","",title);
+  const label=el("label","settings-row",title);
   label.append(input);
   form.append(label);
   return input;
@@ -23,27 +21,50 @@ function appearance(state) {
 }
 
 function settings(state,refresh) {
-  const form=el("form","wallet-form");
-  const avatar=field(form,"Profile emoji",el("input","q"));
-  avatar.maxLength=12;
-  avatar.value=prefs.avatar || "";
-  const start=field(form,"Start on",el("select","q"));
+  const form=el("form","preferences-form");
+  const display=document.querySelector("#display-options");
+  display.replaceChildren();
+  const start=field(display,"Start on",el("select","q"));
   for(const link of document.querySelectorAll("#nav a[data-tab]")) {
     start.add(new Option(link.textContent.trim(),link.hash));
   }
   start.value=prefs.start || "#/home";
   const wallet=field(form,"Default wallet",el("select","q"));
-  wallet.add(new Option("Use existing default",""));
+  wallet.add(new Option("No default",""));
   for(const w of state.wallets.filter(w=>!w.archived && w.classification==="liquid")) {
     wallet.add(new Option(w.icon+" "+w.name,w.id,false,w.default));
   }
-  const checks={};
+  start.onchange=()=>{ prefs.start=start.value; persist(); };
   for(const [id,label] of [["compact","Compact spacing"],["large","Larger text"],["learning","Remember category corrections"]]){
-    const check=field(form,label,el("input"));
+    const check=field(id==="learning"?form:display,label,el("input"));
     check.type="checkbox";
     check.checked=Boolean(prefs[id]);
-    checks[id]=check;
+    check.setAttribute("role","switch");
+    check.onchange=()=>{
+      prefs[id]=check.checked;
+      persist();
+      appearance(state);
+    };
   }
+  const note=el("small","muted","The default wallet is shared across devices.");
+  wallet.onchange=async()=>{
+    if(!wallet.value)return;
+    wallet.disabled=true;
+    try{
+      await api("wallets/"+wallet.value,"PATCH",{default:true});
+      note.textContent="Default wallet saved.";
+      refresh();
+    }catch(e){wallet.value=wallet.dataset.saved;note.textContent=e.message;}
+    finally{wallet.disabled=false;}
+    wallet.dataset.saved=wallet.value;
+  };
+  wallet.dataset.saved=wallet.value;
+  wallet.options[0].disabled=true;
+  if(wallet.options.length===1) {
+    wallet.disabled=true;
+    note.textContent="Add a liquid wallet to choose a default.";
+  }
+  wallet.parentElement.after(note);
   const details=el("details","wide");
   details.append(el("summary","","Category emojis and keywords"));
   const edits=new Map();
@@ -61,9 +82,11 @@ function settings(state,refresh) {
     details.append(row);
     edits.set(id,{emoji,words});
   }
-  const error=el("small","bad wide");
-  form.append(details,el("small","wide muted","Preferences stay in this browser. Your default wallet is shared across devices."),error,el("button","pri wide","Save preferences"));
-  const modal=openModal("Personalization",form);
+  const error=el("small","wide");
+  details.append(el("button","pri","Save categories"));
+  error.setAttribute("role","status");
+  form.append(details,error);
+  document.querySelector("#settings-preferences").replaceChildren(form);
   form.onsubmit=async event=>{
     event.preventDefault();
     const rules=Object.create(null),icons={};
@@ -71,75 +94,59 @@ function settings(state,refresh) {
       icons[id]=emoji.value.trim() || state.categories.get(id).emoji;
       for(const word of words.value.toLowerCase().split(",").map(w=>w.trim()).filter(Boolean)) {
         if(rules[word] && rules[word]!==id){
+          error.classList.add("bad");
           error.textContent="Choose one category for "+word;
           return;
         }
         rules[word]=id;
       }
     }
-    form.inert=true;
-    try{
-      if(wallet.value && !state.wallets.find(w=>w.default && w.id===Number(wallet.value))) {
-        await api("wallets/"+wallet.value,"PATCH",{default:true});
-      }
-      Object.assign(prefs,{rules,emoji:icons,start:start.value,avatar:avatar.value.trim()});
-      for(const [key,check] of Object.entries(checks)) prefs[key]=check.checked;
-      persist();
-      appearance(state);
-      modal.close();
-      refresh();
-    }catch(e){error.textContent=e.message;}
-    finally{form.inert=false;}
+    Object.assign(prefs,{rules,emoji:icons});
+    persist();
+    appearance(state);
+    details.open=false;
+    error.classList.remove("bad");
+    error.textContent="Categories saved.";
+    refresh();
   };
 }
 
-function backup() {
-  const form=el("form","wallet-form");
-  const download=el("a","wide dash-link","Download ledger backup (JSON)");
-  download.href="/api/backup";
-  download.download="finance-ledger.json";
-  form.append(download,el("p","wide","Keep this file private. It contains your financial records, including deleted entries. Browser preferences and pending entries are excluded."),
-    el("h3","wide","Restore a backup"),el("p","wide","This replaces your ledger. Sync all devices and download a current copy first. Use a backup from version 2.4 or later signed for your account with the current secret key."));
-  const file=field(form,"Backup file",el("input"));
-  file.type="file";
-  file.accept=".json";
-  file.required=true;
-  const confirmText=field(form,"Type RESTORE to replace all records",el("input","q"));
-  confirmText.required=true;
-  confirmText.pattern="RESTORE";
-  const error=el("p","bad wide");
-  form.append(error,el("button","wide","Restore ledger"));
-  openModal("Backup and recovery",form);
-  form.onsubmit=async event=>{
-    event.preventDefault();
-    form.inert=true;
-    try {
-      if(await pendingCount()) throw Error("Sync pending entries before restoring.");
-      const data=JSON.parse(await file.files[0].text());
-      if(!data.snapshot?.tables?.transactions) throw Error("Choose a Finance Tracker ledger backup.");
-      if(!confirm("Replace all ledger data with the backup from "+data.snapshot.created+"?"))return;
-      await api("backup/restore","POST",{...data,confirm:confirmText.value});
-      location.reload();
-    }catch(e){error.textContent=e.message;}
-    finally{form.inert=false;}
-  };
-}
-
-export function personalize(state, refresh) {
+export function personalize(state, refresh, setName) {
   appearance(state);
   if(!location.hash && prefs.start && [...document.querySelectorAll("#nav a[data-tab]")].some(a=>a.hash===prefs.start))
     history.replaceState(null,"",prefs.start);
-  document.querySelector("#personalize").onclick=()=>settings(state,refresh);
-  document.querySelector("#backups")?.addEventListener("click", backup);
-  document.querySelector("#changes").onclick=async()=>{
-    const body=el("div");
-    body.append(el("p","","2.3.0 · Custom dashboards, wallet history, projected funds, repeat transactions, amount filters and privacy controls."),
-      el("p","","2.2.0 · Payables, allocations and recurring schedules."),
-      el("p","","2.1.0 · Wallets, transfers and spending overview."));
-    openModal("What’s new",body);
+  const editor=document.querySelector("#profile-editor");
+  const name=document.querySelector("#profile-name");
+  const emoji=document.querySelector("#profile-emoji");
+  const message=editor.querySelector("small");
+  editor.onsubmit=event=>{
+    event.preventDefault();
+    const value=name.value.trim();
+    try {
+      if(value) localStorage.setItem("ft.displayName",value);
+      else localStorage.removeItem("ft.displayName");
+    } catch {
+      message.textContent="Allow browser storage to save your profile.";
+      return;
+    }
+    name.defaultValue=value;
+    emoji.defaultValue=prefs.avatar=emoji.value.trim();
+    persist();
+    appearance(state);
+    setName(value);
+    editor.hidden=true;
+    editor.dispatchEvent(new Event("profile-saved",{bubbles:true}));
+  };
+  document.querySelector("#more-toggle").addEventListener("click",async()=>{
+    settings(state,refresh);
+    message.textContent="";
+    try{name.defaultValue=localStorage.getItem("ft.displayName") || "";}catch{name.defaultValue="";}
+    emoji.defaultValue=prefs.avatar || "";
+    editor.reset();
+    const sync=document.querySelector("#sync-info");
     try {
       const count=await pendingCount();
-      body.prepend(el("small","muted",(navigator.onLine?"Online":"Offline")+" · "+count+" pending batches on this device"));
-    }catch{toast("Sync status unavailable.");}
-  };
+      sync.textContent=(navigator.onLine?"Online":"Offline")+" · "+(count?count+" pending batches":"No pending entries");
+    } catch {sync.textContent="Sync status unavailable.";}
+  });
 }

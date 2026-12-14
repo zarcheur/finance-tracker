@@ -1,10 +1,11 @@
+import {setupSettings} from "./settings.js";
 import {personalize} from "./personalization.js";
 import {refreshPayables} from "./views/payables.js";
 import {setupSync} from "./queue.js";
 import {refreshInsights} from "./views/insights.js";
 import {openAppearanceDialog} from "./appearance.js";
 import {longDate, shiftMonth, today} from "./format.js";
-import {openModal} from "./modal.js";
+import {setupData} from "./settings-data.js";
 import {el} from "./transaction-ui.js";
 import {icon} from "./icons.js";
 import {phone, route, updateMonth} from "./router.js";
@@ -63,47 +64,14 @@ state.greet = () => {
   const period = hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
   greeting.textContent = "Good " + period + ", " + name + "!";
 };
-document.querySelector("#profile").addEventListener("click", () => {
-  const form = el("form", "wallet-form");
-  const label = el("label", "wide", "Display name");
-  const input = el("input", "q");
-  input.maxLength = 40;
-  input.value = name;
-  input.autocomplete = "nickname";
-  label.append(input);
-  const note = el("small", "muted wide", "Saved in this browser only. Leave blank to clear.");
-  const save = el("button", "pri wide", "Save");
-  form.append(label, note, save);
-  const modal = openModal("Your profile", form);
-  form.onsubmit = event => {
-    event.preventDefault();
-    const value = input.value.trim();
-    try {
-      if (value) localStorage.setItem("ft.displayName", value);
-      else localStorage.removeItem("ft.displayName");
-    } catch {
-      note.textContent = "Allow browser storage to save a display name.";
-      return;
-    }
-    name = value;
-    state.greet();
-    displayName.textContent = value || "Set your name";
-    modal.close();
-  };
-});
-
-function toggleOptions(open) {
-  options.hidden = !open;
-  more.setAttribute("aria-expanded", String(open));
-  if (open) nav.scrollTop = nav.scrollHeight;
-}
-
-more.addEventListener("click", () => toggleOptions(options.hidden));
-document.addEventListener("click", event => {
-  if (!more.contains(event.target) && !options.contains(event.target)) toggleOptions(false);
-});
+document.querySelector("#profile").onclick = () => {
+  more.click();
+  options.querySelector("[data-edit-name]").click();
+};
+setupData(more,options,state);
+setupSettings(more,options);
 function drawer(open) {
-  if (!open) toggleOptions(false);
+  if (!open && options.open) options.close();
   const returnFocus = !open && phone.matches && nav.contains(document.activeElement);
   menu.setAttribute("aria-expanded", String(open));
   nav.classList.toggle("open", open);
@@ -122,12 +90,7 @@ nav.addEventListener("click", event => {
   if (phone.matches && event.target.closest("a")) drawer(false);
 });
 document.addEventListener("keydown", event => {
-  if (document.querySelector("#modal").open) return;
-  if (event.key === "Escape" && !options.hidden) {
-    toggleOptions(false);
-    more.focus();
-    return;
-  }
+  if (options.open || document.querySelector("#modal").open) return;
   if (!nav.classList.contains("open")) return;
   if (event.key === "Escape") drawer(false);
   if (event.key === "Tab") {
@@ -139,7 +102,6 @@ document.addEventListener("keydown", event => {
     }
   }
 });
-document.querySelector("#appearance").addEventListener("click", openAppearanceDialog);
 document.querySelector("#theme-picker").addEventListener("click", openAppearanceDialog);
 for (const [id, step] of [["prev", -1], ["next", 1]]) {
   document.getElementById(id).addEventListener("click", () => {
@@ -173,11 +135,18 @@ function connection() {
 window.addEventListener("online", connection);
 window.addEventListener("offline", connection);
 connection();
-personalize(state,()=>route(state));
+personalize(state,()=>route(state), value => {
+  name = value;
+  displayName.textContent = value || "Set your name";
+  state.greet();
+});
 drawer(false);
 route(state);
+options.addEventListener("ledger-restored",()=>route(state));
+if(options.hasAttribute("data-open")) more.click();
 
 setupSync(() => state.refresh());
+document.querySelector("#manual-settings").addEventListener("toggle", () => import("./offline.js"), {once:true});
 let lastDay = today();
 const dateLabel = document.querySelector("#date-label");
 dateLabel.textContent = longDate(lastDay);
@@ -192,7 +161,7 @@ function checkDay() {
 document.addEventListener("visibilitychange", checkDay);
 setInterval(checkDay, 60000);
 try { localStorage.setItem("ft.entry", "enabled"); } catch { /* Storage disabled. */ }
-nav.querySelector("form").addEventListener("submit", () => {
+options.querySelector(".settings-rail form").addEventListener("submit", () => {
   try { localStorage.removeItem("ft.entry"); localStorage.removeItem("ft.wallets"); } catch { /* Storage disabled. */ }
 });
 
