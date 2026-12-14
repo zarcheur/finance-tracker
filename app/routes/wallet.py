@@ -354,6 +354,9 @@ def history(filters, total, income, expense, limit, offset, serialize):
             models.Payment.principal_id.is_not(None))))
     if request.args.get("month") != "all":
         moves.append(Movement.occurred_on.between(*month_bounds(models.today())))
+    if "from" in request.args:
+        moves.append(Movement.occurred_on.between(iso_day(request.args["from"], "from"),
+                                                   iso_day(request.args["to"], "to")))
     if "day" in request.args:
         moves.append(Movement.occurred_on == iso_day(request.args["day"], "day"))
     if wid and wid != "unassigned":
@@ -366,8 +369,11 @@ def history(filters, total, income, expense, limit, offset, serialize):
             Movement.id, db.literal(True), Movement.occurred_on, Movement.created_at).where(*moves)
         ).subquery()
     c = timeline.c
+    ordering = [c.occurred_on.desc(), c.created_at.desc(), c.move.desc(), c.id.desc()]
+    if request.args.get("sort") == "largest" and kind == "expense":
+        ordering.insert(0, select(Tx.amount_centavos).where(Tx.id == c.id).scalar_subquery().desc())
     page = db.session.execute(select(c.id, c.move).order_by(
-        c.occurred_on.desc(), c.created_at.desc(), c.move.desc(), c.id.desc()).limit(limit).offset(offset)).all()
+        *ordering).limit(limit).offset(offset)).all()
     ids = [i for i, move in page if not move]
     mids = [i for i, move in page if move]
     rows = {r.id: serialize(r) for r in db.session.scalars(select(Tx).where(Tx.id.in_(ids)))}

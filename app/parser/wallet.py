@@ -27,6 +27,13 @@ def recognize(text, today, default, rows, prefs):
         return ids[-1] if ids else default_id
 
     verb = re.match(r"^(transfer|move|withdraw|cash[ -]?out|cash[ -]?in|reload|lipat|maglipat)\b", text, re.I)
+    if not verb and labels:
+        # Only infer a transfer when two known wallets flank the direction.
+        hits = list(pattern.finditer(text.casefold()))
+        if len(hits) == 2 and re.fullmatch(r"\s*(?:to|→|->|papunta sa)\s*",
+                                            text.casefold()[hits[0].end():hits[1].start()]):
+            text = "transfer " + text
+            verb = re.match("transfer", text)
     if not verb or not labels:
         return pick, None
     info = dates.extract(text, today)

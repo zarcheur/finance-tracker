@@ -219,6 +219,9 @@ def transactions() -> Response:
         filters.append(Tx.id.in_(select(link.transaction_id).where(link.wallet_id == wallet_id)))
     if request.args.get("month") != "all":
         filters.append(Tx.occurred_on.between(*month_bounds(models.today())))
+    if "from" in request.args or "to" in request.args:
+        filters.append(Tx.occurred_on.between(iso_day(request.args.get("from"), "from"),
+                                              iso_day(request.args.get("to"), "to")))
     if "day" in request.args:
         filters.append(Tx.occurred_on == iso_day(request.args["day"], "day"))
     if kind:
@@ -236,6 +239,8 @@ def transactions() -> Response:
         from .wallet import history
         return history(filters, total, income, expense, limit, offset, serialize)
     query = select(Tx).where(*filters).order_by(Tx.occurred_on.desc(), Tx.id.desc())
+    if request.args.get("sort") == "largest":
+        query = query.order_by(None).order_by(Tx.amount_centavos.desc(), Tx.id.desc())
     rows = db.session.scalars(query.limit(limit).offset(offset))
     return jsonify(items=[serialize(row) for row in rows], total=total, limit=limit, offset=offset,
                    sum_income_centavos=income or 0, sum_expense_centavos=expense or 0)
@@ -298,7 +303,7 @@ def totals(income: int = 0, expense: int = 0) -> dict[str, int]:
 
 
 def month_details(first: date, end: date) -> tuple[list[dict], list[dict]]:
-    days = {first.replace(day=n).isoformat(): totals() for n in range(1, end.day + 1)}
+    days = {date.fromordinal(n).isoformat(): totals() for n in range(first.toordinal(), end.toordinal() + 1)}
     categories: dict[str, int] = {}
     stmt = (select(Tx.occurred_on, Tx.type, Tx.category, func.sum(Tx.amount_centavos))
             .where(Tx.occurred_on.between(first, end))
