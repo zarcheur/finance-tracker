@@ -1,28 +1,33 @@
 {% extends "base.html" %}
 {% block page %}
-{% set routes = [('home', 'Overview', 'home'), ('transactions', 'Transactions', 'list'), ('wallets', 'Wallets', 'wallet'), ('payables', 'Payables', 'calendar'), ('insights', 'Insights', 'chart')] %}
+{% set routes = [('home', 'Overview', 'overview'), ('transactions', 'Transactions', 'exchange'), ('wallets', 'Wallets', 'wallet'), ('payables', 'Payables', 'receipt'), ('insights', 'Insights', 'chart')] %}
 <div id="app">
   <nav id="nav" aria-label="Sidebar">
     <div class="brand">
-      <img class="brand-logo" src="/static/android-chrome-192x192.png" width="32" height="32" alt="">
+      <span class="brand-logo" data-icon="trend"></span>
       Finance Tracker
     </div>
     {% for route, label, symbol in routes %}
     <a data-tab href="#/{{ route }}"><span class="nl" data-icon="{{ symbol }}">{{ label }}</span></a>
     {% endfor %}
-    <div class="nav-div"></div>
-    <button id="more-toggle" type="button" data-icon="more" aria-label="More options"
-            title="More options" aria-controls="more-options" aria-expanded="false"></button>
-    <div id="more-options" hidden>
-      <a href="/offline"><span class="nl" data-icon="pencil">Manual entry</span></a>
-      <button id="install" data-icon="download" hidden>Install app</button>
-      <button id="appearance" data-icon="palette" aria-haspopup="dialog">Appearance</button>
-      <a id="export" download><span class="nl" data-icon="download">Export this month (CSV)</span></a>
-      <a href="/api/export.csv" download><span class="nl" data-icon="download">Export everything (CSV)</span></a>
-      <form action="{{ url_for('pages.logout') }}" method="post">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button data-icon="logout">Log out</button>
-      </form>
+    <div class="sidebar-footer">
+      <button id="profile" type="button" data-icon="person" aria-haspopup="dialog" title="Edit display name">
+        <span id="display-name">Set your name</span><span data-icon="pencil"></span>
+      </button>
+      <button id="more-toggle" type="button" data-icon="settings" aria-controls="more-options" aria-expanded="false">
+        Settings <span data-icon="chevron-up"></span>
+      </button>
+      <div id="more-options" hidden>
+        <a href="/offline"><span class="nl" data-icon="pencil">Manual entry</span></a>
+        <button id="install" data-icon="download" hidden>Install app</button>
+        <button id="appearance" data-icon="palette" aria-haspopup="dialog">Appearance</button>
+        <a id="export" download><span class="nl" data-icon="download">Export this month (CSV)</span></a>
+        <a href="/api/export.csv" download><span class="nl" data-icon="download">Export everything (CSV)</span></a>
+        <form action="{{ url_for('pages.logout') }}" method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button data-icon="logout">Log out</button>
+        </form>
+      </div>
     </div>
   </nav>
   <div id="backdrop"></div>

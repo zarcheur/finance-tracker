@@ -8,13 +8,14 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--font-bo
 /* Sidebar */
 nav#nav{width:232px;flex:none;background:var(--sb);border-right:1px solid var(--line);padding:16px 12px;position:sticky;top:0;height:100vh;overflow:auto;display:flex;flex-direction:column;gap:4px}
 .brand{font-weight:700;font-size:16px;padding:6px 10px 14px;display:flex;align-items:center;gap:9px;letter-spacing:-.01em}
-.brand-logo{flex:none;border-radius:6px}
+.brand-logo{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:10px;
+  background:var(--forest,var(--acc));color:#fff}
 nav#nav a{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:10px;color:var(--ink);cursor:pointer;text-decoration:none;font-weight:500;transition:background .15s,color .15s}
 nav#nav a .nl{display:flex;align-items:center;gap:10px}
 nav#nav a:hover{background:var(--card2)}
 nav#nav a.on{background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--acc);font-weight:600}
 .nav-ic{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.nav-div{height:1px;background:var(--line);margin:10px 6px}
+
 
 /* Main & Top Header */
 main{flex:1;min-width:0;padding:0 24px 60px}
@@ -175,8 +176,7 @@ h2{font-size:20px;font-weight:700;margin:2px 0 14px;letter-spacing:-.01em}
 /* Tactile Sidebar Navigation Depth */
 nav#nav a{position:relative;transition:background .18s ease,color .18s ease,transform .2s var(--ease)}
 nav#nav a:hover{transform:translateX(3px)}
-nav#nav a.on{box-shadow:var(--sh)}
-nav#nav a.on::before{content:'';position:absolute;left:0;top:7px;bottom:7px;width:3.5px;border-radius:0 4px 4px 0;background:var(--acc);animation:navPill .25s var(--ease)}
+
 @keyframes navPill{from{transform:scaleY(.2);opacity:0}to{transform:scaleY(1);opacity:1}}
 
 /* Segmented Controls & Buttons */
@@ -326,7 +326,21 @@ nav#nav button:hover{background:var(--hover)}
 #nav .nl,nav#nav button{font-size:14px}
 #nav a,nav#nav button{min-height:44px}
 #nav a[download] .nl{font-size:13px;letter-spacing:-.01em}
-#nav .brand{font-family:var(--font-head);font-size:18px}
+#nav .brand{font-family:var(--font-head);font-size:16px;padding:10px 5px 36px;white-space:nowrap}
+nav#nav{padding-inline:15px}
+nav#nav a[data-tab]{padding:12px 13px;font-weight:700;color:var(--mut)}
+nav#nav a[data-tab].on{color:var(--acc)}
+nav#nav a[data-tab] .nl{gap:13px}
+nav#nav .sidebar-footer{margin-top:auto;padding-top:18px;display:flex;flex-direction:column;gap:4px}
+nav#nav .sidebar-footer>button{color:var(--mut);font-weight:700;gap:13px}
+.sidebar-footer>button span[data-icon]{margin-left:auto;display:flex}
+#profile span[data-icon] svg{width:15px}
+#display-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#more-toggle[aria-expanded=true] span svg{transform:rotate(180deg)}
+#more-options{order:-1;padding-block:6px;border-block:1px solid var(--line);margin-bottom:6px}
+#more-options a,#more-options button{font-size:13px}
+#more-options .nl{font-size:inherit}
+@media(max-height:650px){#nav .brand{padding-bottom:10px}}
 header.top{margin-bottom:0}
 .title{padding-inline:0;min-width:0;white-space:nowrap}
 .month-picker{display:flex;align-items:center;gap:4px}
@@ -686,8 +700,6 @@ input::placeholder,textarea::placeholder{color:var(--mut);opacity:1}
 }
 
 /* Sidebar overflow controls */
-nav#nav #more-toggle{width:44px;justify-content:center}
-#more-toggle svg{stroke-width:4}
 nav#nav #more-toggle[aria-expanded=true]{background:var(--acc-soft);color:var(--acc)}
 #more-options{display:grid;gap:4px}
 #hc:has(>#composer){max-width:860px;margin-top:clamp(12px,6vh,72px)}

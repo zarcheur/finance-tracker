@@ -3,6 +3,8 @@ import {setupSync} from "./queue.js";
 import {refreshInsights} from "./views/insights.js";
 import {openAppearanceDialog} from "./appearance.js";
 import {longDate, shiftMonth, today} from "./format.js";
+import {openModal} from "./modal.js";
+import {el} from "./transaction-ui.js";
 import {icon} from "./icons.js";
 import {phone, route, updateMonth} from "./router.js";
 import {setupComposer} from "./composer.js";
@@ -48,9 +50,42 @@ for (const node of document.querySelectorAll("[data-icon]")) {
 const more = document.querySelector("#more-toggle");
 const options = document.querySelector("#more-options");
 
+const displayName = document.querySelector("#display-name");
+let name = "";
+try { name = localStorage.getItem("ft.displayName") || ""; } catch { /* Storage disabled. */ }
+if (name) displayName.textContent = name;
+document.querySelector("#profile").addEventListener("click", () => {
+  const form = el("form", "wallet-form");
+  const label = el("label", "wide", "Display name");
+  const input = el("input", "q");
+  input.maxLength = 40;
+  input.value = name;
+  input.autocomplete = "nickname";
+  label.append(input);
+  const note = el("small", "muted wide", "Saved in this browser only. Leave blank to clear.");
+  const save = el("button", "pri wide", "Save");
+  form.append(label, note, save);
+  const modal = openModal("Your profile", form);
+  form.onsubmit = event => {
+    event.preventDefault();
+    const value = input.value.trim();
+    try {
+      if (value) localStorage.setItem("ft.displayName", value);
+      else localStorage.removeItem("ft.displayName");
+    } catch {
+      note.textContent = "Allow browser storage to save a display name.";
+      return;
+    }
+    name = value;
+    displayName.textContent = value || "Set your name";
+    modal.close();
+  };
+});
+
 function toggleOptions(open) {
   options.hidden = !open;
   more.setAttribute("aria-expanded", String(open));
+  if (open) nav.scrollTop = nav.scrollHeight;
 }
 
 more.addEventListener("click", () => toggleOptions(options.hidden));
