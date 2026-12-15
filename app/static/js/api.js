@@ -6,7 +6,8 @@ export async function api(path, method = "GET", data, key) {
   try {
     response = await fetch("/api/" + path, {
       method,
-      signal: key ? AbortSignal.timeout(15000) : undefined,
+      keepalive: path === "preferences" && method !== "GET",
+      signal: key || path === "preferences" ? AbortSignal.timeout(15000) : undefined,
       headers: {"Content-Type": "application/json", "X-CSRF-Token": token,
         ...(scope ? {"X-Ledger-Scope":scope} : {}),
         ...(key ? {"Idempotency-Key": key} : {})},

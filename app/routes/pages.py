@@ -7,6 +7,7 @@ from ..categories import CATEGORIES
 from ..security import authenticated, csrf_token
 from ..firebase import exchange
 from ..offline import ledger_key
+from .preferences import account_preferences
 
 pages = Blueprint("pages", __name__)
 
@@ -15,7 +16,7 @@ pages = Blueprint("pages", __name__)
 def home() -> Response:
     if not authenticated():
         return redirect(url_for("pages.login"))
-    return make_response(render_template("index.html", ledger=ledger_key(), categories=CATEGORIES))
+    return make_response(render_template("index.html", ledger=ledger_key(), shared=account_preferences(), categories=CATEGORIES))
 
 
 @pages.route("/login", methods=["GET", "POST"])
@@ -42,7 +43,7 @@ def login() -> Response:
 def settings_shortcut():
     if not authenticated():
         return redirect("/login")
-    return make_response(render_template("index.html", ledger=ledger_key(), categories=CATEGORIES, show_settings=True))
+    return make_response(render_template("index.html", ledger=ledger_key(), shared=account_preferences(), categories=CATEGORIES, show_settings=True))
 
 
 @pages.get("/security/confirm")

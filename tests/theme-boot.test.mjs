@@ -5,11 +5,11 @@ import {runInNewContext} from "node:vm";
 
 const boot = readFileSync(new URL("../app/static/js/theme-boot.js", import.meta.url), "utf8");
 
-function start(stored) {
+function start(stored, dataset = {}, owner = null) {
   const window = {};
-  const document = {documentElement: {dataset: {}}};
+  const document = {documentElement: {dataset}};
   runInNewContext(boot, {
-    document, window, localStorage: {getItem: () => stored},
+    document, window, localStorage: {getItem: key => key === "ft.appearance.owner" ? owner : stored},
     matchMedia: () => ({matches: true}),
   });
   return window.ftTheme;
@@ -37,4 +37,16 @@ test("Invalid or unavailable settings default to Warm and Time of day", () => {
     assert.equal(initial.skin, "warm");
     assert.equal(initial.mode, "time");
   }
+});
+
+test("Signed-in theme applies before rendering and ignores another owner's cache", () => {
+  const stored = JSON.stringify({skin:"sage",mode:"dark"});
+  const shared = JSON.stringify({skin:"classic",mode:"system"});
+  const root = {scope:"alice", shared};
+  start(stored, root, "alice");
+  assert.equal(root.skin, "classic");
+  assert.equal(root.theme, "dark");
+  const other = start(stored, {scope:"bob"}, "alice");
+  assert.equal(other.initial.skin, "warm");
+  assert.equal(other.initial.mode, "time");
 });

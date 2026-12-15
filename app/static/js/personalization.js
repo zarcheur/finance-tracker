@@ -1,4 +1,4 @@
-import {prefs, persist} from "./preferences.js";
+import {prefs, persist, sharePreferences} from "./preferences.js";
 import {api} from "./api.js";
 import {pendingCount} from "./queue.js";
 import {el} from "./transaction-ui.js";
@@ -119,17 +119,25 @@ export function personalize(state, refresh, setName) {
   const name=document.querySelector("#profile-name");
   const emoji=document.querySelector("#profile-emoji");
   const message=editor.querySelector("small");
+  state.updateProfile = () => {
+    appearance(state);
+    setName(prefs.displayName || "");
+    if (editor.hidden) {
+      name.defaultValue = prefs.displayName || "";
+      emoji.defaultValue = prefs.avatar || "";
+      editor.reset();
+    }
+    editor.dispatchEvent(new Event("profile-saved",{bubbles:true}));
+  };
   editor.onsubmit=event=>{
     event.preventDefault();
-    const value=name.value.trim();
-    prefs.displayName=value;
-    name.defaultValue=value;
-    emoji.defaultValue=prefs.avatar=emoji.value.trim();
-    persist();
-    appearance(state);
-    setName(value);
+    const edits = {};
+    if (name.value.trim() !== name.defaultValue) edits.displayName = name.value.trim();
+    if (emoji.value.trim() !== emoji.defaultValue) edits.avatar = emoji.value.trim();
+    Object.assign(prefs, edits);
+    if (Object.keys(edits).length) sharePreferences(edits);
     editor.hidden=true;
-    editor.dispatchEvent(new Event("profile-saved",{bubbles:true}));
+    state.updateProfile();
   };
   document.querySelector("#more-toggle").addEventListener("click",async()=>{
     settings(state,refresh);

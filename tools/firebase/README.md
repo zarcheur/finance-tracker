@@ -1,9 +1,9 @@
-# Owner sign-in · 2.4.0 release candidate
+# Owner sign-in · 2.4.1 development
 
 Flask supports one owner. Do not use this build for public registration or
 point a development instance at production data. The server scopes records and backups to the verified owner. Offline entries use an
 account-specific public key and sync only after the server verifies the ledger.
-Appearance and lock preferences remain device-wide. See the [migration guide](MIGRATION.md). Never change the owner UID
+Theme, profile and amount visibility follow the owner. Browser trust stays device-specific. See the [migration guide](MIGRATION.md). Never change the owner UID
 on an existing ledger to give someone else access.
 
 ## Run against an empty development database

@@ -1,4 +1,4 @@
-# Finance Tracker 2.4.0 · Release candidate
+# Finance Tracker 2.4.1 · Development
 
 A single-owner tracker for Philippine pesos. Review natural-language entries,
 filter transactions, explore monthly insights and add transactions offline.
@@ -31,10 +31,23 @@ deleted shows up to 100 recoverable entries. Reverse bill payments in Payables i
 The question mark beside Review offers example commands. Use your actual wallet names or
 aliases. Review all entries before saving. Duplicate checks require a connection.
 
-Use **Settings → Personalization** for the opening tab, compact spacing, text size, profile
-emoji and custom category keywords. Browser preferences, layout, wallet order and learned
-keywords stay on the current device. Edit the wallet itself to change its saved emoji.
-Each tab remembers its own eye setting in this browser. It masks displayed amounts while
+### Synced preferences
+
+Your theme skin and mode, display name, profile emoji, each tab’s eye setting
+and **Hide balances on sign-in** follow your account. System mode follows each
+device’s color scheme. Time of day uses its local clock. The sign-in screen
+uses the last theme on that browser until you sign in.
+
+After upgrading, open the device with your preferred settings first. Each browser
+can fill missing settings once. Later edits update only the changed fields.
+The last saved edit to a field wins. Changes appear on sign-in, when returning to
+the app or within about 30 seconds in an active tab. Offline changes retry on
+reconnection. Settings shows sync status under Appearance.
+
+Upgrading from 2.4.0 creates the account preferences table on startup. No ledger
+copy is needed. Restoring a ledger backup leaves preferences unchanged. Layout,
+wallet order, text size, compact spacing and category keywords stay on the device.
+Each tab’s eye button masks displayed amounts while
 keeping charts, labels and controls visible. Forms, descriptions and exports can still
 contain amounts. Log out to protect access on a shared computer.
 
@@ -252,7 +265,7 @@ its pending entries. A different account cannot sync the original ledger's queue
 **Before upgrading**, sync all pending entries on every device. Older queues have
 no owner information and remain in their original plaintext store. A warning
 appears if entries remain. Recover those entries with the original version and
-account before completing the upgrade. Old local profile names, keywords and
+account before completing the upgrade. Pre-2.4 local profile names, keywords and
 wallet order are not automatically assigned to a new account.
 
 New queued payloads are encrypted in the browser with an ephemeral P-256 key,

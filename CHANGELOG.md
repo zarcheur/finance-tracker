@@ -1,6 +1,12 @@
 # Finance Tracker releases
 
-## 2.4.0 · Owner security and offline privacy · Release candidate
+## 2.4.1 · Synced preferences · In development
+
+- Sync theme skin and mode, display name and profile emoji across signed-in devices.
+- Keep amount visibility separate for each tab and sync the option to hide balances on sign-in.
+- Import existing choices without replacing saved account preferences. Retry offline edits when connected.
+
+## 2.4.0 · Owner security and offline privacy · 2026-12-15
 
 - Sign in with Google or email and password through Firebase for one approved owner.
 - Manage sign-in methods in Settings and confirm identity for exports, backup downloads and restores in Firebase mode.

@@ -1,3 +1,4 @@
+import {setupAccountSync} from "./account-sync.js";
 import {prefs} from "./preferences.js";
 import {disableOffline} from "./offline-key.js";
 import {setupAccess} from "./access.js";
@@ -54,6 +55,7 @@ for (const node of document.querySelectorAll("[data-icon]")) {
 const more = document.querySelector("#more-toggle");
 const options = document.querySelector("#more-options");
 
+setupAccountSync(state);
 const displayName = document.querySelector("#display-name");
 let name = prefs.displayName || "";
 if (name) displayName.textContent = name;

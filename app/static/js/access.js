@@ -1,5 +1,5 @@
 import {disableOffline, setDeadline} from "./offline-key.js";
-import {prefs} from "./preferences.js";
+import {prefs, sharePreferences} from "./preferences.js";
 import {el} from "./transaction-ui.js";
 import {api} from "./api.js";
 
@@ -38,9 +38,12 @@ export function setupAccess(trigger,dialog,confirm) {
   const away=byId("lock-away");
   const privacy=byId("private-start");
   away.checked=read("lock-away")==="true";
-  privacy.checked=read("private-start")==="true";
+  privacy.checked=Boolean(prefs.privateStart);
   away.onchange=()=>write("lock-away",away.checked);
-  privacy.onchange=()=>write("private-start",privacy.checked);
+  privacy.onchange=()=>{
+    prefs.privateStart = privacy.checked;
+    sharePreferences({privateStart:privacy.checked});
+  };
   let first=true;
   try {
     first=sessionStorage.getItem("ft.start")!==session;

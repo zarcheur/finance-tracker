@@ -28,18 +28,18 @@ try {
   if (secret) {
     const data = await crypto.subtle.decrypt({name:"AES-GCM",iv:new Uint8Array(secret.iv)},
       cipher, new Uint8Array(secret.data));
-    const {rules, displayName} = JSON.parse(new TextDecoder().decode(data));
-    Object.assign(prefs, {rules, displayName});
+    const {rules, displayName, pendingPreferences} = JSON.parse(new TextDecoder().decode(data));
+    Object.assign(prefs, {rules, displayName, pendingPreferences});
   }
 } catch { /* Browser defaults if storage or crypto is unavailable. */ }
 
 export async function persist() {
   const version = ++revision;
   try {
-    const {rules, displayName, ...layout} = prefs;
+    const {rules, displayName, pendingPreferences, ...layout} = prefs;
     localStorage.setItem(key, JSON.stringify(layout));
     const iv = crypto.getRandomValues(new Uint8Array(12));
-    const plain = new TextEncoder().encode(JSON.stringify({rules, displayName}));
+    const plain = new TextEncoder().encode(JSON.stringify({rules, displayName, pendingPreferences}));
     const data = await crypto.subtle.encrypt({name:"AES-GCM", iv}, cipher, plain);
     if (version === revision)
       localStorage.setItem(key+".private", JSON.stringify({iv:[...iv], data:[...new Uint8Array(data)]}));
@@ -128,12 +128,16 @@ export function reorder(title, labels, field, refresh) {
   const modal = openModal(title, form);
 }
 
+export function sharePreferences(detail) {
+  document.dispatchEvent(new CustomEvent("account-change", {detail}));
+}
+
 export function amountToggle(section, root, refresh) {
   const key = section + "AmountsHidden";
   const hidden = Boolean(prefs[key]);
   const toggle = button("", () => {
     prefs[key] = !hidden;
-    persist();
+    sharePreferences({[key]: !hidden});
     refresh();
     root.querySelector(".amount-toggle")?.focus({preventScroll:true});
   }, "amount-toggle");

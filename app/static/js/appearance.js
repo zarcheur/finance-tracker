@@ -8,13 +8,18 @@ export function getAppearance() {
   return {...initial};
 }
 
-export function setAppearance(key, value) {
+export function setAppearance(key, value, remote = false) {
   if (!["skin", "mode"].includes(key) || !valid({...initial, [key]: value})) return;
   initial[key] = value;
   try {
+    const scope = document.documentElement.dataset.scope;
+    if (scope) localStorage.setItem("ft.appearance.owner", scope);
     localStorage.setItem("ft.appearance", JSON.stringify(initial));
   } catch { /* Keep the choice for this page when storage is unavailable. */ }
   applyAppearance();
+  for (const radio of document.querySelectorAll(".appearance-field input[name="+key+"]"))
+    radio.checked = radio.value === value;
+  if (!remote) document.dispatchEvent(new CustomEvent("account-change", {detail:{[key]:value}}));
 }
 
 export function applyAppearance() {

@@ -57,7 +57,13 @@ export function route(state) {
     top.querySelector("#overview-privacy")?.remove();
     top.append(eye);
   }
-  if (["#/wallets", "#/payables"].includes(state.route)) maskAmounts(false);
+  const separateToggle = ["#/wallets", "#/payables"].includes(state.route);
+  state.privacyField = (separateToggle ? section.slice(0, -1) : section) + "AmountsHidden";
+  state.refreshPrivacy = () => {
+    if (!separateToggle) updatePrivacy();
+    state.refresh();
+  };
+  if (separateToggle) maskAmounts(false);
   else updatePrivacy();
   state.greet();
   state.request++;
