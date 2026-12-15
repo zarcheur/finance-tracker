@@ -1,4 +1,4 @@
-# Finance Tracker 2.4 · Development
+# Finance Tracker 2.4.0 · Release candidate
 
 A single-owner tracker for Philippine pesos. Review natural-language entries,
 filter transactions, explore monthly insights and add transactions offline.
@@ -47,7 +47,7 @@ It excludes future repeats that have not been created. A negative value indicate
 
 ### Ledger snapshots
 
-**Settings → Backup and recovery** downloads an unencrypted JSON snapshot including
+**Settings → Data & sync → Backup and recovery** downloads an unencrypted JSON snapshot including
 wallets, transactions, payables, deleted rows and sync receipts. Keep it private.
 Finish syncing every device first. Pending offline changes and device preferences are excluded.
 Restoring replaces the complete ledger in one database transaction. Save a current backup
@@ -119,7 +119,13 @@ For an ambiguous entry like “500”, choose a type before adding it.
 Never commit .env or local data.
 Revoke legacy Sheety access and rotate any reused credentials.
 
-## Deploy v2 on Render Free with Neon PostgreSQL
+## Upgrade an existing Render service to 2.4.0
+
+Follow the [Firebase cutover and rollback checklist](tools/firebase/MIGRATION.md)
+before updating the production branch. The existing Blueprint alone does not
+configure Firebase or migrate records. Keep the v2.3.0 database for rollback.
+
+## Fresh password-only deployment on Render Free with Neon PostgreSQL
 
 The Blueprint in `render.yaml` requests one Free Docker web service in
 Singapore. PostgreSQL stays in Neon. This creates a separate v2 service and

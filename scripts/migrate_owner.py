@@ -6,6 +6,7 @@ import re
 from sqlalchemy import create_engine, inspect, select, text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.config import validate_firebase_owner
 from app.extensions import db
 from app.ownership import firebase_owner
 from app.routes.backup import TABLES
@@ -67,7 +68,10 @@ def main():
     parser.add_argument("--apply", action="store_true", help="Commit the verified copy instead of rolling back.")
     args = parser.parse_args()
     try:
-        owner = firebase_owner(os.environ["FIREBASE_PROJECT_ID"], os.environ["FIREBASE_OWNER_UID"].strip())
+        project = os.environ["FIREBASE_PROJECT_ID"]
+        uid = os.environ["FIREBASE_OWNER_UID"].strip()
+        validate_firebase_owner(project, uid)
+        owner = firebase_owner(project, uid)
         counts = migrate(engine("LEGACY_DATABASE_URL"), engine("TARGET_DATABASE_URL"), owner, apply=args.apply)
     except KeyError as error:
         parser.error(f"Missing setting {error.args[0]}")

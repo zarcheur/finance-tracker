@@ -1,10 +1,14 @@
 # Finance Tracker releases
 
-## 2.4 · In development
+## 2.4.0 · Owner security and offline privacy · Release candidate
 
 - Sign in with Google or email and password through Firebase for one approved owner.
-- Manage sign-in methods in the Security Center and confirm identity for exports, backup downloads and restores in Firebase mode.
+- Manage sign-in methods in Settings and confirm identity for exports, backup downloads and restores in Firebase mode.
 - Review browser sessions and activity, revoke remote sessions, set auto-lock and hide balances on sign-in.
+- Encrypt new offline entries and sync them only to the original ledger. Sync every device before upgrading. Older pending entries remain in the previous browser store.
+- Protect saved profile names and keyword rules. Offline wallet picks use emojis and numbers.
+- Preview wallet order while dragging on desktop and touch screens. Press Escape to cancel.
+- Stop startup on a populated production ledger when the configured owner has no records.
 - Scope records, retry keys, exports and signed backups to the owner.
 - Copy a 2.3 ledger into a separate empty database with a [verified migration and rollback procedure](tools/firebase/MIGRATION.md).
 

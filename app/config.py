@@ -6,6 +6,11 @@ from zoneinfo import ZoneInfo
 from dotenv import load_dotenv
 
 
+def validate_firebase_owner(project: str, uid: str) -> None:
+    if not re.fullmatch(r"[a-z][a-z0-9-]{4,28}[a-z0-9]", project) or not 1 <= len(uid) <= 128:
+        raise ValueError("Invalid Firebase project or owner UID")
+
+
 def settings() -> dict[str, object]:
     load_dotenv()
     env = os.getenv("APP_ENV", "production")
@@ -23,11 +28,10 @@ def settings() -> dict[str, object]:
     web = None
     if mode == "firebase":
         project = os.getenv("FIREBASE_PROJECT_ID", "")
+        validate_firebase_owner(project, owner)
         web = dict(projectId=project, authDomain=os.getenv("FIREBASE_AUTH_DOMAIN"),
                    apiKey=os.getenv("FIREBASE_API_KEY"), appId=os.getenv("FIREBASE_APP_ID"))
-        if (not re.fullmatch(r"[a-z][a-z0-9-]{4,28}[a-z0-9]", project)
-                or web["authDomain"] != project + ".firebaseapp.com"
-                or not all(web.values()) or not 1 <= len(owner) <= 128):
+        if web["authDomain"] != project + ".firebaseapp.com" or not all(web.values()):
             raise ValueError("Incomplete or invalid Firebase owner configuration")
     elif password_hash.count("$") != 2:
         raise ValueError("Set APP_PASSWORD_HASH to a Werkzeug password hash")

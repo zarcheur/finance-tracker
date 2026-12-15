@@ -46,3 +46,33 @@ def test_invalid_reference_rolls_back_all_tables(databases):
     with pytest.raises(IntegrityError):
         migrate(old, new, owner, apply=True)
     assert inspect(new).get_table_names() == []
+
+
+def test_production_startup_checks_migrated_owner(databases):
+    from app import verify_ledger_owner
+
+    source, target, owner = databases
+    verify_ledger_owner(target, set(), owner)
+    migrate(source, target, owner, apply=True)
+    existing = set(inspect(target).get_table_names())
+    for wrong in ("local-password", firebase_owner("other-project", "owner"),
+                  firebase_owner("test-app", "wrong-user")):
+        with pytest.raises(RuntimeError, match="Configured owner"):
+            verify_ledger_owner(target, existing, wrong)
+    verify_ledger_owner(target, existing, owner)
+    with target.begin() as connection:
+        connection.execute(TABLES[0].delete())
+    verify_ledger_owner(target, existing, owner)
+
+
+@pytest.mark.parametrize("project,uid", [("bad project", "owner"), ("test-app", "x"*129), ("test-app", " ")])
+def test_invalid_migration_identity_stops_before_copy(monkeypatch, capsys, project, uid):
+    from scripts import migrate_owner
+
+    monkeypatch.setenv("FIREBASE_PROJECT_ID", project)
+    monkeypatch.setenv("FIREBASE_OWNER_UID", uid)
+    monkeypatch.setattr("sys.argv", ["migrate_owner", "--apply"])
+    monkeypatch.setattr(migrate_owner, "engine", lambda _: pytest.fail("Opened database"))
+    with pytest.raises(SystemExit):
+        migrate_owner.main()
+    assert "Invalid Firebase project or owner UID" in capsys.readouterr().err
