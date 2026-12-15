@@ -1,6 +1,6 @@
 # Finance Tracker releases
 
-## 2.4.1 · Synced preferences · In development
+## 2.4.1 · Cross-device Sync & Privacy Improvements · 2026-12-15
 
 - Sync theme skin and mode, display name and profile emoji across signed-in devices.
 - Keep amount visibility separate for each tab and sync the option to hide balances on sign-in.
