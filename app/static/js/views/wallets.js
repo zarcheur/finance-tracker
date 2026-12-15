@@ -1,5 +1,7 @@
+import {rememberWallets} from "../offline-key.js";
+import {walletDrag} from "../wallet-drag.js";
 import {icon} from "../icons.js";
-import {prefs, persist, ordered, reorder, draggable, amountToggle} from "../preferences.js";
+import {prefs, persist, ordered, reorder, amountToggle} from "../preferences.js";
 import {entries} from "./report.js";
 import {openModal} from "../modal.js";
 import {api} from "../api.js";
@@ -148,19 +150,14 @@ function render(state, root, data) {
     bar.append(action("Reorder",()=>reorder("Reorder wallets",labels,"walletOrder",()=>state.refresh())));
     for (const w of active) {
       const node=tile(state,w);
-      draggable(node,w.id,(from,to)=>{
-        const ids=[...labels.keys()];
-        const index=ids.indexOf(Number(from));
-        if(index<0 || Number(from)===to) return;
-        const destination = ids.indexOf(to);
-        ids.splice(index,1);
-        ids.splice(destination,0,Number(from));
-        prefs.walletOrder=ids;
-        persist();
-        state.refresh();
-      });
+      node.dataset.walletId = w.id;
       cards.append(node);
     }
+    walletDrag(cards, nodes => {
+      prefs.walletOrder = nodes.map(node => Number(node.dataset.walletId));
+      persist();
+      state.refresh();
+    });
     root.append(totals(state, data), cards);
   } else root.append(el("p", "muted", "Set up your own wallets to track available cash, savings and restricted funds."));
   if (data.unassigned && active.length) {
@@ -189,10 +186,7 @@ export async function refreshWallets(state) {
     const all = new Map(data.items.map(w=>[w.id,w]));
     data.items=ordered([...all.keys()],prefs.walletOrder).map(id=>all.get(id));
     state.wallets = data.items;
-    try {
-      localStorage.setItem("ft.wallets", JSON.stringify(data.items.filter(w => !w.archived)
-        .map(({id, name, default: primary, opening_date}) => ({id, name, default: primary, opening_date}))));
-    } catch { /* Storage disabled. */ }
+    rememberWallets(data.items);
     state.history?.updateWallets?.();
     if (root) render(state, root, data);
     return data;

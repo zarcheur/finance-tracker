@@ -1,4 +1,4 @@
-import {cachedWallets} from "./wallet-data.js";
+import {cachedWallets, enabled as canSave} from "./offline-key.js";
 import {centavos, formatPesoInput, today} from "./format.js";
 import {enqueue, setupSync} from "./queue.js";
 
@@ -31,8 +31,12 @@ const feedback = document.querySelector("#quick-feedback");
 const button = form.querySelector("button");
 
 function connection() {
-  let enabled = false;
-  try { enabled = localStorage.getItem("ft.entry") === "enabled"; } catch { /* Storage disabled. */ }
+  const enabled = canSave();
+  if (!enabled) {
+    form.reset();
+    wallet.replaceChildren();
+    target.replaceChildren();
+  }
   form.hidden = !enabled;
   if (document.querySelector("#return")) document.querySelector("#return").hidden = !navigator.onLine;
   document.querySelector("#connection").textContent = !enabled ? "Log in online to enable offline entry." :
@@ -99,4 +103,8 @@ if (manual) {
   manual.addEventListener("toggle",()=>{
     if (manual.open && !amount.value && !description.value) loadWallets();
   });
-} else setupSync();
+} else {
+  setupSync();
+  setInterval(connection, 1000);
+  document.addEventListener("visibilitychange", connection);
+}

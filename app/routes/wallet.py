@@ -13,7 +13,7 @@ from ..extensions import db
 from ..models import Movement, Transaction as Tx, Wallet, WalletAssignment as Link, WalletProfile
 from ..money import MAX_CENTAVOS
 from ..wallets import balance_for, balances_for
-from .api import api, body, clean, Invalid, iso_day, month_bounds
+from .api import api, body, checked, clean, Invalid, iso_day, month_bounds
 
 KINDS = ("cash", "bank", "e-wallet", "transit", "shopping", "savings", "prepaid", "other")
 COLORS = ("food", "transportation", "salary", "shopping", "health", "education", "general", "bills")
@@ -258,9 +258,10 @@ def retry(key, digest):
 
 @api.post("/movements")
 @api.patch("/movements/<int:mid>")
-def save_move(mid=None):
-    data = body({"source_id", "target_id", "occurred_on", "amount_centavos", "fee_centavos",
-                 "description", "actual_centavos", "recorded_centavos"})
+def save_move(mid=None, *, sealed=None):
+    fields = {"source_id", "target_id", "occurred_on", "amount_centavos", "fee_centavos",
+                 "description", "actual_centavos", "recorded_centavos"}
+    data = body(fields) if sealed is None else checked(sealed, fields)
     key = request.headers.get("Idempotency-Key") if mid is None else None
     digest = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
     if key is not None:

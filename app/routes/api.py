@@ -16,7 +16,8 @@ from .. import models
 from ..categories import CATEGORIES
 from ..extensions import db
 from ..models import SyncReceipt, Transaction as Tx
-from ..security import csrf_token
+from ..security import csrf_token, error
+from ..offline import unseal
 from ..money import MAX_CENTAVOS, to_pesos
 from ..parser import parse_text
 from ..parser.wallet import recognize
@@ -43,7 +44,10 @@ def validation_error(exc: Invalid) -> tuple[Response, int]:
 def body(allowed: set[str]) -> dict[str, Any]:
     if not request.is_json:
         abort(400)
-    data = request.get_json()
+    return checked(request.get_json(), allowed)
+
+
+def checked(data, allowed):
     if not isinstance(data, dict) or not data or data.keys() - allowed:
         raise Invalid("body", "Expected an object with supported fields.")
     return data
@@ -139,7 +143,29 @@ def parse() -> Response:
 
 @api.get("/sync-session")
 def sync_session() -> Response:
+    if "X-Ledger-Scope" not in request.headers:
+        return error(403, "scope", "Reopen the tracker for this account.")
     return jsonify(csrf_token=csrf_token())
+
+
+@api.post("/sync/<kind>")
+def sync_envelope(kind):
+    if kind not in ("transactions", "movements"):
+        abort(404)
+    if "X-Ledger-Scope" not in request.headers:
+        return error(403, "scope", "Account changed.")
+    # Allow for base64 overhead only on the sealed endpoint.
+    request.max_content_length = 24 * 1024
+    try:
+        data = unseal(request.get_json(), kind)
+    except ValueError:
+        raise Invalid("entry", "Unable to verify this offline entry.")
+    if kind == "transactions":
+        return create_items(checked(data, {"items"}).get("items"))
+    from .wallet import save_move
+    if not isinstance(data, dict):
+        raise Invalid("entry", "Expected a transfer.")
+    return save_move(sealed=data)
 
 
 def replay(receipt: SyncReceipt, digest: str) -> tuple[Response, int]:
@@ -152,7 +178,10 @@ def replay(receipt: SyncReceipt, digest: str) -> tuple[Response, int]:
 
 @api.post("/transactions")
 def create() -> tuple[Response, int]:
-    items = body({"items"}).get("items")
+    return create_items(body({"items"}).get("items"))
+
+
+def create_items(items):
     if not isinstance(items, list) or not 1 <= len(items) <= 10:
         raise Invalid("items", "Submit 1 to 10 transactions.")
     from .wallet import assign

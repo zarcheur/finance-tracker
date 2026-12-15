@@ -227,21 +227,44 @@ A fresh database or an upgrade from 2.1 creates the complete table on startup.
 
 ### Install and check offline sync
 
-Open the permanent HTTPS domain online and log in. Open the three-dot sidebar menu and use Install app in Chrome
-or Edge when offered, or Share → Add to Home Screen in Safari on iPhone.
-Open the installed app online once before disconnecting. The service worker
-caches the empty entry form and public assets only. The wallet picker stores
-active names, IDs, opening dates and the default selection locally until logout.
-Manual entry supports expenses, income and transfers. It does not check balances.
-If a pending wallet was archived, restore it and retry sync.
+Sign in at the permanent HTTPS domain. Use Settings → Data & sync → Install app
+when offered, or Share → Add to Home Screen in Safari on iPhone. Open the app
+online once before disconnecting. Use a trusted device with Web Crypto and
+IndexedDB enabled. The service worker caches only the empty form and public assets.
 
-Try airplane mode, reopen the app and save a small test expense. Check the
-pending count, reconnect, and keep the app open or reopen it. If the session
-has expired, sign in again. Confirm the transaction appears exactly once on
-both devices after refresh. Sentence analysis, history and charts require a
-connection. Unsynced entries live in IndexedDB in the current browser profile
-and can survive logout. Use a trusted device. Sync before clearing site data,
-changing domains or uninstalling. Offline entries are not encrypted by the app.
+Try airplane mode, reopen the app and save a small expense. The offline picker
+uses wallet emojis and numbers in saved order. Choose Unassigned if unsure.
+Wallet IDs, opening dates, default selection and emoji labels are local metadata.
+Manual entry supports income, expenses and transfers without balance checks.
+History, analysis and charts require a connection. The offline form follows the
+Firebase lock deadline. Sign in online again after locking or signing out.
+
+Reconnect and keep the app open or reopen it. Check the pending count and
+confirm the transaction appears once. Restore an archived wallet before retrying
+its pending entries. A different account cannot sync the original ledger's queue.
+
+**Before upgrading**, sync all pending entries on every device. Older queues have
+no owner information and remain in their original plaintext store. A warning
+appears if entries remain. Recover those entries with the original version and
+account before completing the upgrade. Old local profile names, keywords and
+wallet order are not automatically assigned to a new account.
+
+New queued payloads are encrypted in the browser with an ephemeral P-256 key,
+HKDF-SHA256 and AES-GCM. Only the server derives the recipient private key.
+The ledger, operation and retry ID are bound to each envelope. Batch counts,
+timestamps and retry IDs remain visible locally. Display names and keyword rules
+use a separate account key. Encryption cannot protect an unlocked session or
+a compromised browser. Unsynced entries survive logout and are excluded from
+backups. Sync before clearing site data, changing domains, switching auth modes,
+changing the owner or rotating `SECRET_KEY`. Losing the original secret can
+make pending entries unrecoverable.
+
+### Reorder wallets
+
+Drag a wallet by its heading on touch screens or the card body with a mouse.
+Other cards slide into place as you drag. Release to save or press Escape to
+cancel. Reduced motion uses immediate placement. The Reorder dialog also has
+keyboard-accessible arrows and saves the draft only when you choose Save order.
 
 ### Optional legacy import
 

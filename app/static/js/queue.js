@@ -1,8 +1,9 @@
+import {scope, enabled, disableOffline, seal} from "./offline-key.js";
 // IndexedDB commits before the UI acknowledges an offline save.
 let database;
 function openQueue() {
   if (!database) database = new Promise((resolve, reject) => {
-    const request = indexedDB.open("finance-pending", 1);
+    const request = indexedDB.open("finance-sealed-" + scope, 1);
     request.onupgradeneeded = () => request.result.createObjectStore("entries", {keyPath: "key"});
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -25,7 +26,7 @@ const retry = document.querySelector("#sync-retry");
 let active;
 let refreshed;
 let timer;
-const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("finance-sync") : null;
+const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("finance-sync-" + scope) : null;
 
 function status(text, pending = false, login = false) {
   document.querySelector("#sync-login").hidden = !login;
@@ -36,7 +37,10 @@ function status(text, pending = false, login = false) {
 
 export async function enqueue(items, key = crypto.randomUUID(), transfer = false) {
   try {
-    await store("readwrite", entries => entries.put({items, key, transfer, time: Date.now()}));
+    const kind = transfer ? "movements" : "transactions";
+    const envelope = await seal(transfer ? items[0] : {items}, kind, key);
+    if (!enabled()) throw Error("Session changed");
+    await store("readwrite", entries => entries.put({envelope, key, kind, count:items.length, time:Date.now()}));
   } catch {
     throw new Error("Couldn’t save on this device. Keep this page open and retry when connected.");
   }
@@ -45,10 +49,11 @@ export async function enqueue(items, key = crypto.randomUUID(), transfer = false
 }
 
 async function send(batch, token) {
-  const response = await fetch(batch.transfer ? "/api/movements" : "/api/transactions", {
+  if (!enabled() || !["movements","transactions"].includes(batch.kind)) return 403;
+  const response = await fetch("/api/sync/" + batch.kind, {
     method: "POST", redirect: "error", signal: AbortSignal.timeout(15000),
-    headers: {"Content-Type": "application/json", "X-CSRF-Token": token, "Idempotency-Key": batch.key},
-    body: JSON.stringify(batch.transfer ? batch.items[0] : {items: batch.items}),
+    headers: {"Content-Type": "application/json", "X-CSRF-Token": token, "Idempotency-Key": batch.key, "X-Ledger-Scope":scope},
+    body: JSON.stringify(batch.envelope),
   });
   if (!response.ok) return response.status;
   const data = await response.json();
@@ -59,12 +64,13 @@ async function send(batch, token) {
 
 async function drain() {
   clearTimeout(timer);
+  if (!enabled()) return status("");
   const pending = await store("readonly", entries => entries.getAll());
   if (!pending.length) {
     status("");
     return;
   }
-  let count = pending.reduce((sum, batch) => sum + batch.items.length, 0);
+  let count = pending.reduce((sum, batch) => sum + batch.count, 0);
   const waiting = () => count + " pending on this device. ";
   if (!navigator.onLine) {
     status(waiting() + "Keep or reopen the app online to sync.");
@@ -73,8 +79,9 @@ async function drain() {
   status(waiting() + "Syncing…");
   let synced = 0;
   try {
-    const session = await fetch("/api/sync-session", {cache: "no-store", signal: AbortSignal.timeout(15000)});
-    if (session.status === 401) {
+    const session = await fetch("/api/sync-session", {headers:{"X-Ledger-Scope":scope}, cache: "no-store", signal: AbortSignal.timeout(15000)});
+    if ([401,403].includes(session.status)) {
+      disableOffline();
       status(waiting() + "Log in again to sync.", true, true);
       return;
     }
@@ -83,13 +90,14 @@ async function drain() {
     for (const batch of pending.sort((a, b) => a.time - b.time)) {
       const code = await send(batch, token);
       if (code === 401 || code === 403) {
+        disableOffline();
         status(waiting() + "Log in again to sync.", true, true);
         return;
       }
       if (code === 422 || code === 413) continue;
       if (code !== 200 && code !== 201) throw new Error("Unavailable");
-      synced += batch.items.length;
-      count -= batch.items.length;
+      synced += batch.count;
+      count -= batch.count;
     }
     if (count) status(waiting() + "Some entries were rejected. Check dates, restore any archived wallets and retry.", true);
     else status("Synced " + synced + (synced === 1 ? " transaction." : " transactions."));
@@ -112,7 +120,33 @@ export function sync() {
   return active;
 }
 
+// Previous releases used an unscoped store. Never guess who owns those rows.
+function warnLegacy() {
+  const request = indexedDB.open("finance-pending");
+  request.onupgradeneeded = () => request.transaction.abort();
+  request.onsuccess = () => {
+    const db = request.result;
+    if (db.objectStoreNames.contains("entries")) {
+      const count = db.transaction("entries").objectStore("entries").count();
+      count.onsuccess = () => {
+        if (!count.result) return;
+        const warning = document.createElement("p");
+        warning.textContent = "Older offline entries are paused on this device. Keep site data and sync them in the previous version with the original account.";
+        message.parentElement.before(warning);
+      };
+    }
+    db.close();
+  };
+}
+
 export function setupSync(refresh) {
+  try { if (scope && window.indexedDB) warnLegacy(); } catch { /* Storage disabled. */ }
+  window.addEventListener("storage", event => {
+    if (event.key === "ft.offline.v1" && !enabled()) {
+      status("");
+      if (event.newValue && JSON.parse(event.newValue).scope !== scope && document.querySelector("#app")) location.reload();
+    }
+  });
   refreshed = refresh;
   retry.addEventListener("click", sync);
   window.addEventListener("online", sync);

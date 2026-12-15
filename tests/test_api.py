@@ -286,7 +286,9 @@ def test_sync_receipt(client: FlaskClient) -> None:
 def test_offline_shell(app: Flask, client: FlaskClient) -> None:
     anonymous = app.test_client()
     assert anonymous.get("/api/sync-session").status_code == 401
-    session = client.get("/api/sync-session")
+    assert client.get("/api/sync-session").status_code == 403
+    scope = re.search(r'"scope": "([0-9a-f]{64})"', client.get("/").text)[1]
+    session = client.get("/api/sync-session", headers={"X-Ledger-Scope": scope})
     assert session.json["csrf_token"] == client.environ_base["HTTP_X_CSRF_TOKEN"]
     assert session.cache_control.no_store
     shell = client.get("/offline")

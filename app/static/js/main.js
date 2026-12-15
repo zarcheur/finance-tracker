@@ -1,3 +1,5 @@
+import {prefs} from "./preferences.js";
+import {disableOffline} from "./offline-key.js";
 import {setupAccess} from "./access.js";
 import {setupSettings} from "./settings.js";
 import {personalize} from "./personalization.js";
@@ -15,10 +17,10 @@ import {setupComposer} from "./composer.js";
 import {saved, refreshCharts} from "./views/home.js";
 
 import {refreshWallets} from "./views/wallets.js";
-import {cachedWallets} from "./wallet-data.js";
+
 
 const state = {
-  wallets: cachedWallets(),
+  wallets: [],
   refresh(ids = []) {
     state.walletReady = refreshWallets(state);
     state.payReady = refreshPayables(state);
@@ -53,8 +55,7 @@ const more = document.querySelector("#more-toggle");
 const options = document.querySelector("#more-options");
 
 const displayName = document.querySelector("#display-name");
-let name = "";
-try { name = localStorage.getItem("ft.displayName") || ""; } catch { /* Storage disabled. */ }
+let name = prefs.displayName || "";
 if (name) displayName.textContent = name;
 const greeting = el("small", "greeting");
 document.querySelector("#entry-dock").before(greeting);
@@ -161,9 +162,8 @@ function checkDay() {
 }
 document.addEventListener("visibilitychange", checkDay);
 setInterval(checkDay, 60000);
-try { localStorage.setItem("ft.entry", "enabled"); } catch { /* Storage disabled. */ }
 options.querySelector(".settings-rail form").addEventListener("submit", () => {
-  try { localStorage.removeItem("ft.entry"); localStorage.removeItem("ft.wallets"); } catch { /* Storage disabled. */ }
+  disableOffline();
 });
 
 const install = document.querySelector("#install");

@@ -1,3 +1,4 @@
+import {disableOffline, setDeadline} from "./offline-key.js";
 import {prefs} from "./preferences.js";
 import {el} from "./transaction-ui.js";
 import {api} from "./api.js";
@@ -59,7 +60,7 @@ export function setupAccess(trigger,dialog,confirm) {
     locked=true;
     document.documentElement.hidden=true;
     clearTimeout(timer);
-    try { localStorage.removeItem("ft.wallets"); localStorage.removeItem("ft.entry"); } catch {}
+    disableOffline();
   }
   async function lock() {
     if (locked) return;
@@ -74,6 +75,7 @@ export function setupAccess(trigger,dialog,confirm) {
   function schedule() {
     clearTimeout(timer);
     const deadline=timeout ? Math.min(expires,last+timeout*1000) : expires;
+    setDeadline(deadline);
     if (deadline<=Date.now()) return lock();
     timer=setTimeout(schedule,deadline-Date.now());
   }

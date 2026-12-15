@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block page %}
 {% set routes = [('home', 'Overview', 'overview'), ('transactions', 'Transactions', 'exchange'), ('wallets', 'Wallets', 'wallet'), ('payables', 'Payables', 'receipt'), ('insights', 'Insights', 'chart')] %}
-<div id="app">
+<div id="app" data-preferences="{{ ledger.preferences }}" data-offline='{{ ledger.public|tojson }}'>
   <nav id="nav" aria-label="Sidebar">
     <div class="brand">
       <span class="brand-logo" data-icon="trend"></span>

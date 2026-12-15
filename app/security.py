@@ -69,6 +69,10 @@ def protect() -> Response | None:
     g.started = monotonic()
     if is_api() and not authenticated():
         return error(401, "unauthorized", "Login required.")
+    if is_api() and "X-Ledger-Scope" in request.headers:
+        from .offline import ledger_key
+        if request.headers["X-Ledger-Scope"] != ledger_key().public["scope"]:
+            return error(403, "scope", "Account changed. Reopen the tracker.")
     if request.method in {"POST", "PATCH", "DELETE"}:
         token = request.headers.get("X-CSRF-Token")
         if not token and not is_api():

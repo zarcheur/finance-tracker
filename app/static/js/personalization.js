@@ -122,13 +122,7 @@ export function personalize(state, refresh, setName) {
   editor.onsubmit=event=>{
     event.preventDefault();
     const value=name.value.trim();
-    try {
-      if(value) localStorage.setItem("ft.displayName",value);
-      else localStorage.removeItem("ft.displayName");
-    } catch {
-      message.textContent="Allow browser storage to save your profile.";
-      return;
-    }
+    prefs.displayName=value;
     name.defaultValue=value;
     emoji.defaultValue=prefs.avatar=emoji.value.trim();
     persist();
@@ -140,7 +134,7 @@ export function personalize(state, refresh, setName) {
   document.querySelector("#more-toggle").addEventListener("click",async()=>{
     settings(state,refresh);
     message.textContent="";
-    try{name.defaultValue=localStorage.getItem("ft.displayName") || "";}catch{name.defaultValue="";}
+    name.defaultValue=prefs.displayName || "";
     emoji.defaultValue=prefs.avatar || "";
     editor.reset();
     const sync=document.querySelector("#sync-info");

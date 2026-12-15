@@ -10,11 +10,6 @@ export function picker(rows, value, empty = "Unassigned") {
   return select;
 }
 
-export function cachedWallets() {
-  try { return JSON.parse(localStorage.getItem("ft.wallets")) ?? []; }
-  catch { return []; }
-}
-
 export function walletName(state, id) {
   return state.wallets?.find(w => w.id === id)?.name ?? "Unassigned";
 }

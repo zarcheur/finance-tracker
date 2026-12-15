@@ -1,25 +1,49 @@
+import {scope} from "./offline-key.js";
+import {walletDrag} from "./wallet-drag.js";
 import {icon} from "./icons.js";
 import {el} from "./transaction-ui.js";
 import {openModal} from "./modal.js";
 import {toast} from "./toast.js";
 
-const key = "ft.custom.v1";
+const key = "ft.custom.v2." + scope;
 export const prefs = {hidden: ["trend","heat","largest"], layout: [], walletOrder: [], emoji: {}, rules: {}, learning: true};
-try { Object.assign(prefs, JSON.parse(localStorage.getItem(key))); } catch { /* Browser defaults */ }
-
-// Carry forward the previous global privacy preference on upgrade.
+let cipher;
+let revision = 0;
 try {
-  if (localStorage.getItem("ft.masked") === "true") {
+  const saved = JSON.parse(localStorage.getItem(key));
+  if (saved) Object.assign(prefs, saved);
+  else {
+    // Preserve layout and privacy without assigning old personal data to a new ledger.
+    const old = JSON.parse(localStorage.getItem("ft.custom.v1")) || {};
+    for (const field of ["layout","hidden","compact","large","start","learning"])
+      if (field in old) prefs[field] = old[field];
     for (const section of ["wallet", "payable", "overview", "transactions", "insights"])
-      prefs[section + "AmountsHidden"] = true;
-    localStorage.setItem(key, JSON.stringify(prefs));
-    localStorage.removeItem("ft.masked");
+      prefs[section+"AmountsHidden"] = Boolean(old[section+"AmountsHidden"] || localStorage.getItem("ft.masked")==="true");
   }
-} catch { /* Browser storage unavailable. */ }
+  const app = document.querySelector("#app");
+  const raw = Uint8Array.from(atob(app.dataset.preferences), c=>c.charCodeAt(0));
+  delete app.dataset.preferences;
+  cipher = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt","decrypt"]);
+  const secret = JSON.parse(localStorage.getItem(key+".private"));
+  if (secret) {
+    const data = await crypto.subtle.decrypt({name:"AES-GCM",iv:new Uint8Array(secret.iv)},
+      cipher, new Uint8Array(secret.data));
+    const {rules, displayName} = JSON.parse(new TextDecoder().decode(data));
+    Object.assign(prefs, {rules, displayName});
+  }
+} catch { /* Browser defaults if storage or crypto is unavailable. */ }
 
-export function persist() {
-  try { localStorage.setItem(key, JSON.stringify(prefs)); }
-  catch { toast("Browser storage unavailable. Preferences last only this session."); }
+export async function persist() {
+  const version = ++revision;
+  try {
+    const {rules, displayName, ...layout} = prefs;
+    localStorage.setItem(key, JSON.stringify(layout));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const plain = new TextEncoder().encode(JSON.stringify({rules, displayName}));
+    const data = await crypto.subtle.encrypt({name:"AES-GCM", iv}, cipher, plain);
+    if (version === revision)
+      localStorage.setItem(key+".private", JSON.stringify({iv:[...iv], data:[...new Uint8Array(data)]}));
+  } catch { toast("Some preferences could only be saved for this session."); }
 }
 
 export function button(label, click, cls = "") {
@@ -59,7 +83,8 @@ export function reorder(title, labels, field, refresh) {
         check.onchange = () => check.checked ? hidden.delete(id) : hidden.add(id);
         label.prepend(check);
       }
-      draggable(row, id, from => {
+      if (field === "walletOrder") row.dataset.walletId = id;
+      else draggable(row, id, from => {
         const index = ids.findIndex(v => String(v) === from);
         if (index >= 0) move(index, i);
       });
@@ -74,6 +99,10 @@ export function reorder(title, labels, field, refresh) {
     }
     const save = el("button", "pri", "Save order");
     form.append(save);
+    if (field === "walletOrder" && ids.length > 1) walletDrag(form, nodes => {
+      ids.splice(0, ids.length, ...nodes.map(node => Number(node.dataset.walletId)));
+      draw();
+    });
     if (field === "layout") form.append(button("Reset layout", () => {
       prefs.layout = [];
       prefs.hidden = ["trend","heat","largest"];

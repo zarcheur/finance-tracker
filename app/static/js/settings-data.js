@@ -1,3 +1,4 @@
+import {disableOffline} from "./offline-key.js";
 import {api} from "./api.js";
 import {pendingCount} from "./queue.js";
 
@@ -28,7 +29,7 @@ export function setupData(trigger,dialog,state) {
       if(dialog.open) previous?.focus({preventScroll:true});
     }
     if(event==="logout") {
-      try { localStorage.removeItem("ft.entry"); localStorage.removeItem("ft.wallets"); } catch {}
+      disableOffline();
       location.replace("/login");
     }
     if(event==="restored") {
