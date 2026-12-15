@@ -5,6 +5,11 @@
 - Sync theme skin and mode, display name and profile emoji across signed-in devices.
 - Keep amount visibility separate for each tab and sync the option to hide balances on sign-in.
 - Import existing choices without replacing saved account preferences. Retry offline edits when connected.
+- Sync dashboard layout, hidden cards, wallet order, landing page and category customizations.
+- Hide amounts across tabs with Privacy mode, hold to reveal and optional concealment when leaving.
+- Check sync status and retry from Data & sync. Preview themes and reset individual preferences.
+- Remember filters during tab changes and suggest frequent expenses from the latest 200 expenses.
+- Warn about similar entries, including spelling variations. Offer Undo for six seconds after confirmed wallet and repeat entries.
 
 ## 2.4.0 · Owner security and offline privacy · 2026-12-15
 

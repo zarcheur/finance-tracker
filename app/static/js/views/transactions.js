@@ -17,9 +17,12 @@ function action(label, handler) {
 }
 
 function filters(state, list) {
+  const saved = state.filterCategory || state.filterWallet || state.filterDay ? {} : state.transactionFilters || {};
+  list.kind = saved.kind || "";
   const bar = el("div", "sbar");
   const search = el("input", "q");
   search.type = "search";
+  search.value = saved.query || "";
   search.placeholder = "Search descriptions";
   search.maxLength = 200;
   search.setAttribute("aria-label", search.placeholder);
@@ -32,6 +35,7 @@ function filters(state, list) {
   for (const [slug, option] of state.categories) {
     category.add(new Option(option.emoji + " " + option.label, slug));
   }
+  category.value = saved.category || "";
   if (state.filterCategory) {
     list.kind = "expense";
     category.value = state.filterCategory;
@@ -39,7 +43,7 @@ function filters(state, list) {
   }
   const wallet = el("select", "q");
   wallet.setAttribute("aria-label", "Filter by wallet");
-  list.wallet = state.filterWallet ?? "";
+  list.wallet = state.filterWallet || saved.wallet || "";
   state.filterWallet = "";
   list.updateWallets = () => {
     wallet.replaceChildren(new Option("All wallets", ""), new Option("Unassigned", "unassigned"));
@@ -49,11 +53,11 @@ function filters(state, list) {
   list.updateWallets();
   wallet.onchange = () => { list.wallet = wallet.value; update(); };
   const day = el("button", "day-filter");
-  day.hidden = !state.filterDay;
-  list.day = state.filterDay;
+  list.day = state.filterDay || (saved.month === state.month && saved.day) || "";
+  day.hidden = !list.day;
   state.filterDay = "";
   day.textContent = list.day ? dayLabel(list.day) + " ×" : "";
-  list.resetDay = () => { list.day = ""; day.hidden = true; };
+  list.resetDay = () => { list.day = ""; state.transactionFilters.day = ""; day.hidden = true; };
   day.onclick = () => { list.resetDay(); update(); };
   const range = el("div", "amount-range");
   const error = el("small", "bad");
@@ -62,6 +66,7 @@ function filters(state, list) {
     const field = el("input", "q");
     field.placeholder = label + " ₱";
     field.setAttribute("aria-label", label + " amount in pesos");
+    field.value = saved[label] || "";
     formatPesoInput(field);
     field.oninput = () => update(250);
     range.append(field);
@@ -89,6 +94,8 @@ function filters(state, list) {
     error.textContent = list.error;
     list.query = search.value.trim();
     list.category = category.value;
+    state.transactionFilters = {month:state.month, day:list.day, query:search.value, kind:list.kind,
+      category:list.category, wallet:list.wallet, Minimum:bounds[0].value, Maximum:bounds[1].value};
     clear.hidden = !list.filtered();
     for (const button of types.children) {
       const on = button.value === list.kind;
@@ -125,9 +132,9 @@ function filters(state, list) {
   return bar;
 }
 
-export function transactionRow(state, item, flash, hideAmounts = false) {
+export function transactionRow(state, item, flash, repeating = false) {
   const {label, emoji} = state.categories.get(item.category) ?? {};
-  const row = action("", () => edit(state, item));
+  const row = action("", () => edit(state, item, repeating));
   row.className = "tx-row" + (flash ? " flash" : "");
   row.dataset.id = item.id;
   const detail = el("span", "tx-detail");
@@ -136,9 +143,9 @@ export function transactionRow(state, item, flash, hideAmounts = false) {
     const from = walletName(state, item.source_id);
     const title = item.target_id ? from + " → " + walletName(state, item.target_id) : from + (item.payable_id ? " · Loan payment" : " · Adjustment");
     detail.append(el("strong", "description", title), el("small", "muted", item.description +
-      (item.fee_centavos ? " · Fee " + (hideAmounts ? "••••" : amount(item.fee_centavos)) : "")));
+      (item.fee_centavos ? " · Fee " + amount(item.fee_centavos) : "")));
     row.append(badge("general", item.target_id ? "⇄" : "≋"), detail,
-      el("b", "amount", hideAmounts ? "••••" : item.target_id ? amount(item.amount_centavos) : signed(item.amount_centavos)));
+      el("b", "amount", item.target_id ? amount(item.amount_centavos) : signed(item.amount_centavos)));
     return row;
   }
   const pill = el("span", "pill p-sub", label);
@@ -146,8 +153,29 @@ export function transactionRow(state, item, flash, hideAmounts = false) {
   pill.style.setProperty("--tint", "var(--b-" + item.category + ")");
   meta.append(pill, " · " + walletName(state, item.wallet_id) + (item.included_in_opening ? " · Already counted" : ""));
   detail.append(el("strong", "description", item.description), meta);
-  row.append(badge(item.category, emoji), detail, el("b", "amount " + item.type, hideAmounts ? "••••" : money(item)));
+  row.append(badge(item.category, emoji), detail, el("b", "amount " + item.type, money(item)));
   return row;
+}
+
+async function quickRepeat(state) {
+  const body = el("div","report-list","Loading recent expenses…");
+  openModal("Quick repeat",body);
+  try {
+    const {items} = await api("transactions?month=all&type=expense&include_moves=1&limit=200");
+    const groups = new Map();
+    for (const item of items) {
+      if (item.movement || item.payable_id || item.source_id) continue;
+      const key = JSON.stringify([item.description.trim().toLowerCase(),item.category,item.wallet_id]);
+      if (!groups.has(key)) groups.set(key,{item,count:0});
+      groups.get(key).count++;
+    }
+    body.textContent = groups.size ? "Choose an expense to review and add again." : "No recent expenses to repeat.";
+    for (const {item,count} of [...groups.values()].sort((a,b)=>b.count-a.count).slice(0,8)) {
+      const row = transactionRow(state,item,false,true);
+      row.querySelector("small").append(" · "+count+"×");
+      body.append(row);
+    }
+  } catch (error) { body.textContent = error.message; }
 }
 
 async function deleted(state) {
@@ -269,7 +297,7 @@ export function transactions(state) {
   }
   modes.append(button("Timeline",()=>setMode(false)),button("List",()=>setMode(true)));
   setMode(Boolean(prefs.list));
-  controls.append(modes,button("Recently deleted",()=>deleted(state)));
+  controls.append(modes,button("Quick repeat",()=>quickRepeat(state)),button("Recently deleted",()=>deleted(state)));
   root.append(controls,filters(state, list), summary, results, footer);
 
   async function load(ids, append) {

@@ -1164,3 +1164,9 @@ body.compact .tx-row{min-height:40px;padding-block:6px}
 .sortable-wallets .wallet-line,.sortable-wallets .arrange-row label{touch-action:none}
 .wallet-slot{opacity:.22;outline:2px dashed var(--ok);outline-offset:-2px}
 .wallet-ghost{position:fixed;pointer-events:none;z-index:1000;opacity:.97;box-shadow:0 14px 36px #0003;cursor:grabbing;background:var(--card)}
+
+#nav #privacy[aria-pressed=true]{color:var(--acc);background:var(--acc-soft)}
+.private-value{cursor:help;user-select:none;-webkit-touch-callout:none}
+#sync-info::before{content:"";display:inline-block;width:.6em;height:.6em;background:var(--ok);border-radius:50%;margin-right:.55em}
+#sync-info[data-phase=pending]::before{background:var(--warn)}
+#sync-info[data-phase=failed]::before{background:var(--bad)}

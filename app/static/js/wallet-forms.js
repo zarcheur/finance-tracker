@@ -4,7 +4,7 @@ import {openModal} from "./modal.js";
 import {toast} from "./toast.js";
 import {enqueue} from "./queue.js";
 import {confirmBalances, picker} from "./wallet-data.js";
-import {el} from "./transaction-ui.js";
+import {el,added} from "./transaction-ui.js";
 
 export const kinds = {cash: "Physical cash", bank: "Bank", "e-wallet": "E-wallet", transit: "Transit card",
   shopping: "Shopping wallet", savings: "Savings account", prepaid: "Prepaid card", other: "Other"};
@@ -235,7 +235,8 @@ export function quickEntry(state, w, type) {
     const key = crypto.randomUUID();
     const result = navigator.onLine ? await api("transactions", "POST", {items: [item]}, key) : null;
     if (!result) await enqueue([item], key);
-    toast(result ? "Transaction added" : "Saved on this device.");
+    if (result) added(state,result.items);
+    else toast("Saved on this device.");
   });
 }
 

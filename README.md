@@ -33,22 +33,28 @@ aliases. Review all entries before saving. Duplicate checks require a connection
 
 ### Synced preferences
 
-Your theme skin and mode, display name, profile emoji, each tab’s eye setting
-and **Hide balances on sign-in** follow your account. System mode follows each
-device’s color scheme. Time of day uses its local clock. The sign-in screen
-uses the last theme on that browser until you sign in.
+Theme, name, profile emoji, dashboard order and visibility, wallet order,
+start page, category emojis, keywords and learned corrections follow your account.
+Each tab’s eye setting, Privacy mode and **Hide balances on sign-in** also sync.
+System mode uses the device’s color scheme. Time of day uses its local clock.
+The sign-in screen uses the last theme on that browser until you sign in.
 
 After upgrading, open the device with your preferred settings first. Each browser
 can fill missing settings once. Later edits update only the changed fields.
-The last saved edit to a field wins. Changes appear on sign-in, when returning to
-the app or within about 30 seconds in an active tab. Offline changes retry on
-reconnection. Settings shows sync status under Appearance.
+The last saved edit to a field wins, including the complete keyword map.
+Changes appear on sign-in, when returning to the app or within about 30 seconds
+in an active tab. Offline changes retry on reconnection. **Settings → Data & sync**
+shows the status on this device, last successful sync and a **Sync now** button.
 
-Upgrading from 2.4.0 creates the account preferences table on startup. No ledger
-copy is needed. Restoring a ledger backup leaves preferences unchanged. Layout,
-wallet order, text size, compact spacing and category keywords stay on the device.
-Each tab’s eye button masks displayed amounts while
-keeping charts, labels and controls visible. Forms, descriptions and exports can still
+Upgrading from 2.4.0 creates the account preferences and options tables on
+startup. No ledger copy is needed. Restoring a ledger backup leaves preferences
+unchanged. Text size, compact spacing, auto-lock and trusted devices stay local.
+
+**Privacy mode** hides displayed amounts across the tracker. Press and hold a
+masked amount to see it temporarily. Enabling **Hide amounts when leaving this app**
+on a device turns on account-wide Privacy mode when that device loses focus.
+Turn it off from the sidebar to return to each tab’s eye setting.
+Charts, labels and controls remain visible. Forms, descriptions and exports can still
 contain amounts. Log out to protect access on a shared computer.
 
 Set a display name in your profile for a time-of-day greeting on Overview (Manila time).

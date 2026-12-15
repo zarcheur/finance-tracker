@@ -1,4 +1,7 @@
 """Calendar and rolling reports in local ledger dates."""
+import re
+import unicodedata
+from difflib import SequenceMatcher
 from collections import defaultdict
 from datetime import date, timedelta
 
@@ -85,6 +88,21 @@ def recently_deleted():
     return jsonify(items=sorted(items, key=lambda r: r["deleted"], reverse=True)[:100])
 
 
+def normalized_description(value):
+    text = unicodedata.normalize("NFKC", str(value)[:200]).casefold()
+    return " ".join(re.findall(r"[^\W_]+", text))
+
+
+def similar(left, right):
+    a, category = left
+    b, other = right
+    if a == b:
+        return True
+    return (category == other and min(len(a), len(b)) >= 8
+            and re.findall(r"\d+", a) == re.findall(r"\d+", b)
+            and SequenceMatcher(None, a, b).ratio() >= 0.88)
+
+
 @api.post("/duplicates")
 def duplicates():
     """Return a warning only. Repeated genuine purchases can still be saved."""
@@ -93,7 +111,7 @@ def duplicates():
     items = body({"items"}).get("items")
     if not isinstance(items, list) or not 1 <= len(items) <= 10:
         raise Invalid("items", "Check 1 to 10 entries.")
-    seen = set()
+    seen = defaultdict(list)
     for item in items:
         if not isinstance(item, dict):
             raise Invalid("items", "Invalid entry.")
@@ -105,15 +123,22 @@ def duplicates():
             raise Invalid("items", "Check amount and wallet.")
         wallet, source, target = ids
         if source:
+            identity = (day, value, source, target)
             query = select(Movement.id).where(
                 Movement.deleted_at.is_(None), Movement.source_id == source,
                 Movement.target_id == target, Movement.amount_centavos == value, Movement.occurred_on == day)
-        else:
-            query = select(Tx.id).outerjoin(Link, Link.transaction_id == Tx.id).where(
-                Tx.type == str(item.get("type")), Tx.amount_centavos == value, Tx.occurred_on == day,
-                Link.wallet_id == wallet, func.lower(Tx.description) == str(item.get("description")).lower())
-        identity = (day, value, *ids, str(item.get("type")), str(item.get("description")).lower())
-        if identity in seen or db.session.scalar(query.limit(1)) is not None:
+            if identity in seen or db.session.scalar(query.limit(1)) is not None:
+                return jsonify(duplicate=True)
+            seen[identity].append(None)
+            continue
+        kind = str(item.get("type"))
+        identity = (day, value, wallet, kind)
+        candidate = normalized_description(item.get("description")), item.get("category")
+        query = select(Tx.description, Tx.category).outerjoin(Link, Link.transaction_id == Tx.id).where(
+            Tx.type == kind, Tx.amount_centavos == value, Tx.occurred_on == day, Link.wallet_id == wallet)
+        if (any(similar(candidate, previous) for previous in seen[identity])
+                or any(similar(candidate, (normalized_description(text), category))
+                       for text, category in db.session.execute(query))):
             return jsonify(duplicate=True)
-        seen.add(identity)
+        seen[identity].append(candidate)
     return jsonify(duplicate=False)

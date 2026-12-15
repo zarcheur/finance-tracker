@@ -1,13 +1,11 @@
 import {projectedBalance} from "../wallet-data.js";
 import {upcoming} from "./payables.js";
 import {categories, daily, flow, panel} from "./dashboard.js";
-import {api} from "../api.js";
-import {el} from "../transaction-ui.js";
+import {el,added} from "../transaction-ui.js";
 import {prefs, ordered, reorder, button} from "../preferences.js";
 import {showPeriod, report, periodBar, dates, story, historyChart, heatmap, topRows} from "./report.js";
 
 import {amount, money, monthLabel} from "../format.js";
-import {toast} from "../toast.js";
 import {openModal} from "../modal.js";
 
 export function home(state) {
@@ -129,13 +127,7 @@ export function saved(state, items, view) {
   const month = outside?.occurred_on.slice(0, 7);
   const label = items.length === 1 ? money(first) + " · " + state.categories.get(first.category).label
     : items.length + " transactions";
-  toast("Added " + label + (month ? " · Saved to " + monthLabel(month) : ""), {
-    View: month ? () => view(month) : undefined,
-    Undo: async () => {
-      const results = await Promise.allSettled(ids.map(id => api("transactions/" + id, "DELETE")));
-      state.refresh();
-      if (results.some(result => result.status === "rejected")) toast("Couldn’t undo all entries.", {variant: "bad"});
-    },
-  });
+  added(state, items, "Added " + label + (month ? " · Saved to " + monthLabel(month) : ""),
+    month ? () => view(month) : undefined);
   state.refresh(ids);
 }

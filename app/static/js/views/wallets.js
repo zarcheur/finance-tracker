@@ -1,7 +1,7 @@
 import {rememberWallets} from "../offline-key.js";
 import {walletDrag} from "../wallet-drag.js";
 import {icon} from "../icons.js";
-import {prefs, persist, ordered, reorder, amountToggle} from "../preferences.js";
+import {prefs, sharePreferences, ordered, reorder, amountToggle} from "../preferences.js";
 import {entries} from "./report.js";
 import {openModal} from "../modal.js";
 import {api} from "../api.js";
@@ -11,19 +11,15 @@ import {amount, percent, signed, monthLabel} from "../format.js";
 import {toast} from "../toast.js";
 
 
-function show(state, cents) {
-  return prefs.walletAmountsHidden ? "••••" : amount(cents);
-}
-
 function history(state, w) {
   const body=el("div","wallet-history");
-  body.append(el("p","",show(state,w.current)+" balance · "+show(state,w.available)+" available"),
+  body.append(el("p","",amount(w.current)+" balance · "+amount(w.available)+" available"),
     action("Filter transactions by wallet",()=>{
       state.filterWallet=String(w.id);
       location.hash="#/transactions";
     }));
   openModal(w.icon+" "+w.name+" · History",body);
-  entries(state,body,"wallet="+w.id,50,prefs.walletAmountsHidden);
+  entries(state,body,"wallet="+w.id,50);
 }
 
 function walletMenu(state, w) {
@@ -70,7 +66,7 @@ function tile(state, w) {
   if (w.default) head.append(el("small", "wallet-tag", "Default"));
   head.append(walletMenu(state, w));
   const subtitle = el("small", "muted", kinds[w.kind] + " · " + groups[w.classification]);
-  card.append(head, subtitle, el("b", "wallet-amount", show(state, w.current)));
+  card.append(head, subtitle, el("b", "wallet-amount", amount(w.current)));
   const status = w.current < 0 ? "Negative balance" : w.current < w.maintaining_centavos ? "Below maintaining" :
     w.low_balance_centavos !== null && w.current <= w.low_balance_centavos ? "Low balance" : "";
   if (status) card.append(el("small", "bad", status));
@@ -82,12 +78,12 @@ function tile(state, w) {
       meter.setAttribute("aria-label", "Spendable share of " + w.name);
       card.append(meter);
     }
-    card.append(el("small", "muted", show(state, w.available) + " available"));
+    card.append(el("small", "muted", amount(w.available) + " available"));
   }
   else card.append(el("small", "muted", "Excluded from available cash"));
-  if (w.maintaining_centavos) card.append(el("small", "muted", "Maintaining " + show(state, w.maintaining_centavos)));
+  if (w.maintaining_centavos) card.append(el("small", "muted", "Maintaining " + amount(w.maintaining_centavos)));
   if (w.allocated) {
-    card.append(el("small", "muted", "For payables " + show(state, w.allocated)));
+    card.append(el("small", "muted", "For payables " + amount(w.allocated)));
     if (w.current < w.allocated + w.maintaining_centavos) card.append(el("small", "bad", "Reserved funds shortfall"));
   }
   const actions = el("div", "wallet-tools");
@@ -103,12 +99,12 @@ function totals(state, data) {
   for (const [key, label] of [["available","Available to spend"], ["total","All balances"], ["reserved","Reserved"],
     ["savings","Savings"], ["restricted","Restricted"]]) {
     const cell = el("div");
-    cell.append(el("small", "muted", label), el("b", "", show(state, data.totals[key])));
+    cell.append(el("small", "muted", label), el("b", "", amount(data.totals[key])));
     strip.append(cell);
   }
   if (data.allocated) {
     const cell = el("div");
-    cell.append(el("small", "muted", "For payables"), el("b", "", show(state, data.allocated)));
+    cell.append(el("small", "muted", "For payables"), el("b", "", amount(data.allocated)));
     strip.append(cell);
   }
   return strip;
@@ -127,11 +123,11 @@ function insights(state, data) {
     meter.style.setProperty("--share", part);
     line.append(el("strong", "", w.icon + " " + w.name), meter,
       el("small", "", w.archived ? "Archived" : part + " of funds"),
-      el("small", "", w.payments + " payments · " + show(state, w.spent)),
-      el("small", "muted", prefs.walletAmountsHidden ? "••••" : signed(w.spent - w.previous) + " vs prior"));
+      el("small", "", w.payments + " payments · " + amount(w.spent)),
+      el("small", "muted", signed(w.spent - w.previous) + " vs prior"));
     section.append(line);
   }
-  section.append(el("p", "muted", "Transfer fees this month · " + show(state, data.fees)));
+  section.append(el("p", "muted", "Transfer fees this month · " + amount(data.fees)));
   return section;
 }
 
@@ -155,7 +151,7 @@ function render(state, root, data) {
     }
     walletDrag(cards, nodes => {
       prefs.walletOrder = nodes.map(node => Number(node.dataset.walletId));
-      persist();
+      sharePreferences({walletOrder:prefs.walletOrder});
       state.refresh();
     });
     root.append(totals(state, data), cards);
@@ -168,7 +164,7 @@ function render(state, root, data) {
   if (archived.length) root.append(el("h3", "", "Archived · excluded from totals"));
   for (const w of archived) {
     const line = el("div", "wallet-line");
-    line.append(el("strong", "", w.icon + " " + w.name), el("span", "", show(state, w.current)),
+    line.append(el("strong", "", w.icon + " " + w.name), el("span", "", amount(w.current)),
       action("History", () => history(state, w)), action("Restore", async () => {
         try { await api("wallets/" + w.id, "PATCH", {archived: false}); state.refresh(); }
         catch (error) { toast(error.message, {variant: "bad"}); }

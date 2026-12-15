@@ -28,10 +28,10 @@ export function confirmBalances(state, items, original) {
     const next = w.current + change;
     if (change < 0 && w.allocated && next < w.maintaining_centavos + w.allocated) {
       warnings.push(w.name + " would use money set aside for payables." +
-        " Remaining balance " + amount(next) + ".");
+        (state.amountsMasked ? "" : " Remaining balance " + amount(next) + "."));
     } else if (change < 0 && (next < w.maintaining_centavos || next <= w.low_balance_centavos && w.low_balance_centavos !== null)) {
       const reason = next < 0 ? "negative" : next < w.maintaining_centavos ? "below maintaining balance" : "low";
-      warnings.push(w.name + " will be " + reason + " (" + amount(next) + ").");
+      warnings.push(w.name + " will be " + reason + (state.amountsMasked ? "." : " (" + amount(next) + ")."));
     }
   }
   return !warnings.length || confirm(warnings.join("\n") + "\nContinue anyway?");

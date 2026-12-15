@@ -1,5 +1,5 @@
-import {amountToggle, prefs} from "./preferences.js";
-import {maskAmounts} from "./format.js";
+import {amountToggle} from "./preferences.js";
+import {applyPrivacy} from "./privacy.js";
 import {monthLabel, shortMonth, today} from "./format.js";
 import {transactions} from "./views/transactions.js";
 import {refreshWallets} from "./views/wallets.js";
@@ -48,7 +48,7 @@ export function route(state) {
   const section = title.toLowerCase();
   const top = document.querySelector(".top");
   function updatePrivacy() {
-    maskAmounts(prefs[section + "AmountsHidden"]);
+    applyPrivacy(state);
     const eye = amountToggle(section, top, () => {
       updatePrivacy();
       state.refresh();
@@ -61,9 +61,10 @@ export function route(state) {
   state.privacyField = (separateToggle ? section.slice(0, -1) : section) + "AmountsHidden";
   state.refreshPrivacy = () => {
     if (!separateToggle) updatePrivacy();
+    else applyPrivacy(state);
     state.refresh();
   };
-  if (separateToggle) maskAmounts(false);
+  if (separateToggle) applyPrivacy(state);
   else updatePrivacy();
   state.greet();
   state.request++;

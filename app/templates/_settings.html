@@ -81,8 +81,11 @@
           </section>
         </div>
         <div data-page="preferences" hidden>
-          <section><h3>Appearance</h3><small class="muted" id="preference-sync" role="status"></small><div id="settings-theme"></div><div id="display-options"></div></section>
+          <section><h3>Appearance</h3><small class="muted" id="preference-sync" role="status"></small><div id="settings-theme"></div><div id="display-options"></div>
+            <label class="settings-row">Hide amounts when leaving this app<input type="checkbox" role="switch" id="conceal-away"></label>
+            <small class="muted">On this device, leaving the app turns on Privacy mode for your account. Hold a hidden amount to reveal it briefly.</small></section>
           <section><h3>Transactions</h3><div id="settings-preferences"></div></section>
+          <section><h3>Reset a preference</h3><div id="reset-preference"></div></section>
         </div>
         <div data-page="records" hidden>
           <section>
@@ -109,15 +112,16 @@
           </section>
           <section>
             <h3>App &amp; sync</h3>
-            <div class="settings-row"><span id="sync-info"></span><button id="install" data-icon="download" hidden>Install app</button></div>
+            <div class="settings-row"><div><strong id="sync-info" role="status"></strong><br><small class="muted" id="last-sync"></small></div><button id="sync-now">Sync now</button></div>
+            <div><button id="install" data-icon="download" hidden>Install app</button></div>
             <details id="manual-settings"><summary>Manual entry</summary>
               <div class="quick-entry">
                 <p class="muted" id="connection"></p>
                 {% include "_quick_form.html" %}
               </div>
             </details>
-            <details><summary>What’s new</summary>
-              <p>2.4.1 · Theme, profile and amount visibility across devices.</p>
+            <details><summary>What’s new · Finance Tracker 2.4.1</summary>
+              <p>2.4.1 · Sync your dashboard, wallet order, categories, profile and theme. Use Privacy mode, quick repeat, smarter duplicate warnings and remembered filters.</p>
               <p>2.4 · Owner sign-in, protected backups and account settings.</p>
               <p>2.3 · Dashboard customization, wallet history, projected funds and repeat transactions.</p>
               <p>2.2 · Payables, allocations and recurring schedules.</p>

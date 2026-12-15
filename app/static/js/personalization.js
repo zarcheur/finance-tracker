@@ -1,6 +1,6 @@
 import {prefs, persist, sharePreferences} from "./preferences.js";
 import {api} from "./api.js";
-import {pendingCount} from "./queue.js";
+import {setAppearance} from "./appearance.js";
 import {el} from "./transaction-ui.js";
 
 function field(form, title, input) {
@@ -14,7 +14,8 @@ function appearance(state) {
   document.body.classList.toggle("compact",Boolean(prefs.compact));
   document.documentElement.classList.toggle("large-type",Boolean(prefs.large));
   for(const [id,category] of state.categories) {
-    if(prefs.emoji[id]) category.emoji=prefs.emoji[id];
+    category.originalEmoji ??= category.emoji;
+    category.emoji=prefs.emoji[id] || category.originalEmoji;
   }
   document.querySelector("#profile svg")?.toggleAttribute("hidden", Boolean(prefs.avatar));
   document.querySelector("#avatar").textContent=prefs.avatar || "";
@@ -29,12 +30,40 @@ function settings(state,refresh) {
     start.add(new Option(link.textContent.trim(),link.hash));
   }
   start.value=prefs.start || "#/home";
+  const defaults = [
+    ["skin","Skin","warm"],["mode","Mode","time"],["displayName","Display name",""],
+    ["avatar","Profile emoji",""],["start","Start page","#/home"],
+    ["compact","Spacing",false],["large","Text size",false],["layout","Dashboard order",[]],
+    ["hidden","Dashboard visibility",["trend","heat","largest"]],["walletOrder","Wallet order",[]],
+    ["emoji","Category emojis",{}],["rules","Keywords and corrections",{}],["learning","Remember corrections",true]
+  ];
+  const row=el("div","settings-row");
+  const choice=el("select","q");
+  choice.setAttribute("aria-label","Preference to reset");
+  for (const [key,label] of defaults) choice.add(new Option(label,key));
+  const reset=el("button","","Reset");
+  reset.type="button";
+  reset.onclick=()=>{
+    const [key,label,value]=defaults[choice.selectedIndex];
+    if(!confirm("Reset "+label.toLowerCase()+" to its default? Your financial records will stay unchanged.")) return;
+    if (["skin","mode"].includes(key)) setAppearance(key,value);
+    else {
+      prefs[key]=value;
+      if (["compact","large"].includes(key)) persist();
+      else sharePreferences({[key]:value});
+      state.updateProfile();
+      settings(state,refresh);
+      state.refresh();
+    }
+  };
+  row.append(choice,reset);
+  document.querySelector("#reset-preference").replaceChildren(row);
   const wallet=field(form,"Default wallet",el("select","q"));
   wallet.add(new Option("No default",""));
   for(const w of state.wallets.filter(w=>!w.archived && w.classification==="liquid")) {
     wallet.add(new Option(w.icon+" "+w.name,w.id,false,w.default));
   }
-  start.onchange=()=>{ prefs.start=start.value; persist(); };
+  start.onchange=()=>{ prefs.start=start.value; sharePreferences({start:prefs.start}); };
   for(const [id,label] of [["compact","Compact spacing"],["large","Larger text"],["learning","Remember category corrections"]]){
     const check=field(id==="learning"?form:display,label,el("input"));
     check.type="checkbox";
@@ -42,7 +71,8 @@ function settings(state,refresh) {
     check.setAttribute("role","switch");
     check.onchange=()=>{
       prefs[id]=check.checked;
-      persist();
+      if(id==="learning") sharePreferences({learning:check.checked});
+      else persist();
       appearance(state);
     };
   }
@@ -101,8 +131,12 @@ function settings(state,refresh) {
         rules[word]=id;
       }
     }
+    if (Object.keys(rules).length>500 || Object.keys(rules).some(k=>k.length>80)) {
+      error.textContent="Use up to 500 keywords of at most 80 characters each.";
+      return;
+    }
     Object.assign(prefs,{rules,emoji:icons});
-    persist();
+    sharePreferences({rules,emoji:icons});
     appearance(state);
     details.open=false;
     error.classList.remove("bad");
@@ -145,10 +179,5 @@ export function personalize(state, refresh, setName) {
     name.defaultValue=prefs.displayName || "";
     emoji.defaultValue=prefs.avatar || "";
     editor.reset();
-    const sync=document.querySelector("#sync-info");
-    try {
-      const count=await pendingCount();
-      sync.textContent=(navigator.onLine?"Online":"Offline")+" · "+(count?count+" pending batches":"No pending entries");
-    } catch {sync.textContent="Sync status unavailable.";}
   });
 }

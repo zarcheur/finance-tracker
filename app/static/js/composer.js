@@ -1,5 +1,5 @@
 import {openModal} from "./modal.js";
-import {prefs, persist, button} from "./preferences.js";
+import {prefs, sharePreferences, button} from "./preferences.js";
 import {reviewPayable} from "./views/payables.js";
 import {picker, confirmBalances} from "./wallet-data.js";
 import {transferForm} from "./wallet-forms.js";
@@ -294,12 +294,13 @@ export function setupComposer(state, saved) {
       const result = navigator.onLine ? await api("transactions", "POST", {items}, key) : null;
       if (!result) await enqueue(items, key);
       if (prefs.learning) {
+        const before = JSON.stringify(prefs.rules);
         for(const item of state.items) {
           const original=originals.get(item);
-          if(original?.word && original.category!==item.category && !["i","paid","spent","received","bought"].includes(original.word))
+          if(original?.word && original.word.length<=80 && (Object.hasOwn(prefs.rules,original.word) || Object.keys(prefs.rules).length<500) && original.category!==item.category && !["i","paid","spent","received","bought"].includes(original.word))
             prefs.rules[original.word]=item.category;
         }
-        persist();
+        if (before !== JSON.stringify(prefs.rules)) sharePreferences({rules:prefs.rules});
       }
       sentence.value = "";
       reset();

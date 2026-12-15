@@ -1,3 +1,4 @@
+import {setupPrivacy} from "./privacy.js";
 import {setupAccountSync} from "./account-sync.js";
 import {prefs} from "./preferences.js";
 import {disableOffline} from "./offline-key.js";
@@ -10,7 +11,7 @@ import {refreshInsights} from "./views/insights.js";
 import {openAppearanceDialog} from "./appearance.js";
 import {longDate, shiftMonth, today} from "./format.js";
 import {setupData} from "./settings-data.js";
-import {el} from "./transaction-ui.js";
+import {el,added} from "./transaction-ui.js";
 import {icon} from "./icons.js";
 import {phone, route, updateMonth} from "./router.js";
 import {setupComposer} from "./composer.js";
@@ -56,6 +57,7 @@ const more = document.querySelector("#more-toggle");
 const options = document.querySelector("#more-options");
 
 setupAccountSync(state);
+setupPrivacy(state);
 const displayName = document.querySelector("#display-name");
 let name = prefs.displayName || "";
 if (name) displayName.textContent = name;
@@ -149,6 +151,7 @@ route(state);
 options.addEventListener("ledger-restored",()=>route(state));
 if(options.hasAttribute("data-open")) more.click();
 
+document.addEventListener("entries-saved",event => added(state,event.detail));
 setupSync(() => state.refresh());
 document.querySelector("#manual-settings").addEventListener("toggle", () => import("./offline.js"), {once:true});
 let lastDay = today();

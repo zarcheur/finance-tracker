@@ -28,6 +28,7 @@ export function applyAppearance() {
   root.dataset.skin = initial.skin;
   root.dataset.theme = theme;
   document.querySelector("#meta-theme").content = getComputedStyle(root).getPropertyValue("--bg").trim();
+  for (const sample of document.querySelectorAll(".theme-sample")) sample.dataset.theme = theme;
   const toggle = document.querySelector("#bt");
   if (toggle) {
     toggle.replaceChildren(icon(theme === "light" ? "moon" : "sun"));
@@ -51,10 +52,21 @@ function choices(key, values) {
     input.value = value;
     input.checked = initial[key] === value;
     input.addEventListener("change", () => setAppearance(key, value));
+    const preview = () => {
+      const root = document.documentElement;
+      root.dataset.skin = key === "skin" ? value : initial.skin;
+      root.dataset.theme = resolveMode(key === "mode" ? value : initial.mode);
+    };
+    label.onpointerenter = event => { if (event.pointerType === "mouse") preview(); };
+    label.onpointerleave = applyAppearance;
+    input.onfocus = preview;
+    input.onblur = applyAppearance;
     label.append(input);
     if (key === "skin") {
       const dot = document.createElement("i");
-      dot.className = "swatch-" + value;
+      dot.className = "theme-sample";
+      dot.dataset.skin = value;
+      dot.dataset.theme = resolveMode(initial.mode);
       label.append(dot);
     }
     label.append(value === "time" ? "Time of day" : value[0].toUpperCase() + value.slice(1));
@@ -74,6 +86,7 @@ export function openAppearanceDialog() {
   openModal("Appearance", appearanceControls());
 }
 
+document.addEventListener("close",applyAppearance,true);
 applyAppearance();
 document.querySelector("#bt")?.addEventListener("click", () => {
   setAppearance("mode", document.documentElement.dataset.theme === "dark" ? "light" : "dark");

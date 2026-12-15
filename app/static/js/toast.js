@@ -3,7 +3,7 @@ let timeout;
 export function toast(message, {Undo, View, variant = "ok"} = {}) {
   const box = document.querySelector("#toast");
   // A native dialog is above every element outside it, including fixed toasts.
-  const modal = document.querySelector("#modal[open]");
+  const modal = document.querySelector("#modal[open], #more-options[open]");
   if (modal) {
     modal.append(box);
     modal.addEventListener("close", () => document.body.append(box), {once: true});

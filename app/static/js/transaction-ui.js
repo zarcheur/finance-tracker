@@ -20,6 +20,15 @@ export function badge(category, emoji) {
   return node;
 }
 
+export function added(state, items, message = "Transaction added", View) {
+  toast(message, {View, Undo: async () => {
+    const results = await Promise.allSettled(items.map(({id}) => api("transactions/" + id, "DELETE")));
+    state.refresh();
+    if (results.some(result => result.status === "rejected"))
+      toast("Couldn’t undo all entries.", {variant: "bad"});
+  }});
+}
+
 export function edit(state, item, repeating = false) {
   if (item.payable_id) {
     state.focusPayable = item.payable_id;
@@ -73,7 +82,7 @@ export function edit(state, item, repeating = false) {
         if (!result) throw Error("Save could not be confirmed. Retry this draft when connected.");
         if (modal.contains(form)) modal.close();
         state.refresh(result.items.map(row => row.id));
-        toast("Transaction added");
+        added(state,result.items);
         return;
       }
       await api(path, deleting ? "DELETE" : "PATCH", deleting ? undefined : data);

@@ -28,3 +28,19 @@ test("Mask money in summaries, transaction rows and chart labels", () => {
   maskAmounts(false);
   assert.match(amount(12345), /123\.45/);
 });
+
+test("Private balance warnings retain the warning without disclosing money", async () => {
+  const {confirmBalances} = await import("../app/static/js/wallet-data.js");
+  const wallet = {id:1, name:"Cash", current:5000, allocated:1000, maintaining_centavos:0};
+  const messages = [];
+  globalThis.confirm = message => { messages.push(message); return false; };
+  try {
+    for (const amountsMasked of [true,false]) {
+      assert.equal(confirmBalances({wallets:[wallet],amountsMasked},
+        [{wallet_id:1, type:"expense", amount_centavos:4500}]),false);
+    }
+    assert.match(messages[0], /Cash.*set aside/);
+    assert.doesNotMatch(messages[0], /₱|5\.00/);
+    assert.match(messages[1], /5\.00/);
+  } finally { delete globalThis.confirm; }
+});

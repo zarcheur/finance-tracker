@@ -102,3 +102,17 @@ def test_amount_range_filters_before_pagination_and_sums(client):
     assert client.get(PATH + "?max_centavos=0").json["total"] == 0
     for query in ["min_centavos=2&max_centavos=1", "min_centavos=-1", "max_centavos=1.5"]:
         assert client.get(PATH + "?" + query).status_code == 422
+
+
+def test_duplicate_variations(client):
+    original = dict(ITEM, description="Coffee House 12")
+    def duplicate(*items):
+        return client.post("/api/duplicates", json={"items":items}).json["duplicate"]
+    typo = dict(original, description="Coffe House 12")
+    assert duplicate(original, typo)
+    save(client, original)
+    assert duplicate(typo)
+    assert duplicate(dict(original, description="ＣＯＦＦＥＥ-house   12!"))
+    assert not duplicate(dict(original, description="Coffee House 13"))
+    assert not duplicate(dict(typo, amount_centavos=200))
+    assert not duplicate(dict(typo, category="general"))

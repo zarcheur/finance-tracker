@@ -114,7 +114,13 @@ export function reorder(title, labels, field, refresh) {
     draw();
     form.children[j].querySelector("button:not(:disabled)")?.focus();
   }
-  function done() { persist(); modal.close(); refresh(); }
+  function done() {
+    const edits = {[field]:prefs[field]};
+    if (field === "layout") edits.hidden = prefs.hidden;
+    sharePreferences(edits);
+    modal.close();
+    refresh();
+  }
   form.onsubmit = e => {
     e.preventDefault();
     if (field === "layout") {

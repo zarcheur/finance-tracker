@@ -28,7 +28,8 @@ let refreshed;
 let timer;
 const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("finance-sync-" + scope) : null;
 
-function status(text, pending = false, login = false) {
+function status(text, pending = false, login = false, phase = pending ? "failed" : "ok") {
+  document.dispatchEvent(new CustomEvent("queue-status",{detail:phase}));
   document.querySelector("#sync-login").hidden = !login;
   message.textContent = text;
   retry.hidden = !pending || !navigator.onLine;
@@ -59,6 +60,8 @@ async function send(batch, token) {
   const data = await response.json();
   if (!Array.isArray(data.items)) throw new Error("Missing confirmation");
   await store("readwrite", entries => entries.delete(batch.key));
+  if (batch.kind === "transactions" && data.items.length && Date.now()-batch.time < 15000)
+    document.dispatchEvent(new CustomEvent("entries-saved",{detail:data.items}));
   return response.status;
 }
 
@@ -73,10 +76,10 @@ async function drain() {
   let count = pending.reduce((sum, batch) => sum + batch.count, 0);
   const waiting = () => count + " pending on this device. ";
   if (!navigator.onLine) {
-    status(waiting() + "Keep or reopen the app online to sync.");
+    status(waiting() + "Keep or reopen the app online to sync.",false,false,"pending");
     return;
   }
-  status(waiting() + "Syncing…");
+  status(waiting() + "Syncing…",false,false,"pending");
   let synced = 0;
   try {
     const session = await fetch("/api/sync-session", {headers:{"X-Ledger-Scope":scope}, cache: "no-store", signal: AbortSignal.timeout(15000)});
@@ -115,7 +118,7 @@ async function drain() {
 export function sync() {
   // Serialize drains in this tab. The server handles simultaneous retries from other tabs.
   active = Promise.resolve(active).then(drain).catch(() => {
-    status("Device storage unavailable. Offline saving is disabled.");
+    status("Device storage unavailable. Offline saving is disabled.",false,false,"failed");
   });
   return active;
 }

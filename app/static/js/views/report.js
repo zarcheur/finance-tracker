@@ -54,7 +54,7 @@ export function story(state,data) {
   return box;
 }
 
-export async function entries(state, target, query, limit=50, hideAmounts=false) {
+export async function entries(state, target, query, limit=50) {
   const list = el("div","history report-list");
   target.append(list);
   let offset=0;
@@ -65,7 +65,7 @@ export async function entries(state, target, query, limit=50, hideAmounts=false)
       await state.walletReady;
       if (!data.total) list.append(el("p","muted","No transactions in this period."));
       for (const item of data.items) {
-        const row = transactionRow(state,item,false,hideAmounts);
+        const row = transactionRow(state,item,false);
         row.querySelector(".tx-detail small").prepend(dayLabel(item.occurred_on)+" · ");
         list.append(row);
       }

@@ -6,7 +6,7 @@ export async function api(path, method = "GET", data, key) {
   try {
     response = await fetch("/api/" + path, {
       method,
-      keepalive: path === "preferences" && method !== "GET",
+      keepalive: path === "preferences" && method !== "GET" && new Blob([JSON.stringify(data)]).size < 64000,
       signal: key || path === "preferences" ? AbortSignal.timeout(15000) : undefined,
       headers: {"Content-Type": "application/json", "X-CSRF-Token": token,
         ...(scope ? {"X-Ledger-Scope":scope} : {}),
