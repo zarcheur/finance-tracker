@@ -1,8 +1,11 @@
+import {captureReady} from "./offline-key.js";
 import {icon} from "./icons.js";
 import {initializeApp, initializeAuth, inMemoryPersistence, browserPopupRedirectResolver,
   GoogleAuthProvider, signInWithEmailAndPassword, signInWithPopup, linkWithPopup,
   signOut, sendEmailVerification, sendPasswordResetEmail} from "../vendor/firebase-13.5.0.js";
 
+const captureLink = document.querySelector("#capture-link");
+if (captureLink) captureLink.hidden = !captureReady();
 const byId = id => document.getElementById(id);
 const form = byId("sign-in");
 const email = byId("email");

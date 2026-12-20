@@ -1,10 +1,11 @@
 // The cached shell only needs the public key. Decryption stays on the server.
 const marker = "ft.offline.v1";
 const app = document.querySelector("#app[data-offline]");
-function read() {
-  try { return JSON.parse(localStorage.getItem(marker)); } catch { return null; }
+const capture = "ft.expense-capture.v1";
+function read(key = marker) {
+  try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
 }
-const ledger = app ? JSON.parse(app.dataset.offline) : read();
+const ledger = app ? JSON.parse(app.dataset.offline) : read() || read(capture);
 export const scope = ledger?.scope;
 const lock = document.querySelector("#settings-lock")?.dataset;
 const session = lock?.session || (app ? "local" : ledger?.session);
@@ -14,6 +15,9 @@ if (app) {
     localStorage.removeItem("ft.entry");
     localStorage.removeItem("ft.wallets");
     const old = read();
+    const saved = read(capture);
+    if (saved && (saved.scope !== scope || !lock || !(Number(lock.remembered) > Number(lock.now))))
+      localStorage.removeItem(capture);
     const expires = lock && Number(lock.idle) ? Math.min(+lock.expires, +lock.active + Number(lock.idle)) : lock?.expires;
     const until = Date.now() + (lock ? (expires - lock.now)*1000 : 86400000);
     localStorage.setItem(marker, JSON.stringify({...ledger, session,
@@ -21,6 +25,25 @@ if (app) {
   } catch { /* Online tracking remains available. */ }
 }
 
+// This marker contains only the public encryption key, scope and expiry.
+// It never authenticates a user, unlocks wallets or authorizes queue delivery.
+export function captureReady() {
+  const saved = read(capture);
+  return Boolean(scope && crypto.subtle && saved?.scope === scope &&
+    saved.point === ledger.point && saved.until > Date.now());
+}
+export function setCapture(until) {
+  if (!until) {
+    if (read(capture)?.scope === scope) localStorage.removeItem(capture);
+    return;
+  }
+  if (!app || !lock || !enabled() || !Number.isFinite(until) || until <= Date.now())
+    throw Error("Remember this browser first.");
+  localStorage.setItem(capture, JSON.stringify({scope, point:ledger.point, until}));
+}
+export function captureOnly() {
+  return !app && !enabled() && captureReady();
+}
 function current() {
   const value = read();
   return scope && value?.scope === scope && value.session === session ? value : null;
@@ -30,7 +53,8 @@ export function enabled() {
   if (value && value.until <= Date.now()) disableOffline();
   return Boolean(crypto.subtle && value?.until > Date.now());
 }
-export function disableOffline() {
+export function disableOffline(signOut = false) {
+  if (signOut) setCapture(0);
   wallets = [];
   if (current()) localStorage.removeItem(marker);
 }
@@ -54,7 +78,9 @@ export function cachedWallets() {
 const curve = {name:"ECDH", namedCurve:"P-256"};
 const encode = buffer => btoa(String.fromCharCode(...new Uint8Array(buffer)));
 export async function seal(data, kind, key) {
-  if (!enabled()) throw Error("Offline entry unavailable");
+  if (!enabled() && !(captureOnly() && kind === "transactions" && data.items?.length === 1 &&
+      data.items[0].type === "expense" && data.items[0].wallet_id === null))
+    throw Error("Offline entry unavailable");
   const subtle = crypto.subtle;
   const peer = await subtle.importKey("raw", Uint8Array.from(atob(ledger.point), c=>c.charCodeAt(0)), curve, false, []);
   const pair = await subtle.generateKey(curve, false, ["deriveBits"]);

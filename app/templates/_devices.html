@@ -1,4 +1,4 @@
-<section id="settings-lock" data-idle="{{ g.access_row.idle }}" data-now="{{ g.access_now }}" data-active="{{ g.access_row.active }}" data-expires="{{ session.expires }}" data-session="{{ g.access_row.id }}">
+<section id="settings-lock" data-remembered="{{ remembered_until }}" data-idle="{{ g.access_row.idle }}" data-now="{{ g.access_now }}" data-active="{{ g.access_row.active }}" data-expires="{{ session.expires }}" data-session="{{ g.access_row.id }}">
   <h3>App lock</h3>
   <label class="settings-row">After inactivity
     <select id="lock-delay" class="q">
@@ -23,6 +23,12 @@
     <summary>Remembered browsers</summary>
     <small>Recognize this browser for 30 days. Sign-in and identity checks still apply.</small>
     <div id="trusted-list"></div>
+    <div id="capture-options" hidden>
+      <label class="settings-row">Save expenses while locked<input type="checkbox" role="switch" id="allow-capture"></label>
+      <small>Anyone using this browser can queue expenses until its remembered period ends. They sync as Unassigned after sign-in. Balances and history stay locked. Signing out turns this off.</small>
+      <p id="capture-status" role="status"></p>
+      <a href="/offline">Open offline entry</a>
+    </div>
     <button id="remember-device" hidden>Remember this browser</button>
   </details>
   <small id="access-status" role="status"></small>

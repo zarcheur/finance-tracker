@@ -250,6 +250,28 @@ without the end-date column need this one-time migration after backup.
 Run `ALTER TABLE payables ADD COLUMN end_on DATE;` before starting the new build.
 A fresh database or an upgrade from 2.1 creates the complete table on startup.
 
+### Optional expense entry while locked • development
+
+On a private device with a connection, sign in and open Settings → Account →
+Devices & sessions → Remembered browsers. Remember this browser if needed.
+Turn on **Save expenses while locked**. Wait for the readiness message and
+bookmark `/offline` in the same browser profile. If upgrading, close old tabs
+and reopen online to activate the new worker. Test once in airplane mode.
+
+The switch stores only an encryption public key, ledger scope and expiry for
+locked capture. Anyone with this browser can queue expenses while enabled.
+There is no access to history, balances, wallet names, payments or transfers.
+When locked, entries are encrypted on the device and sync as Unassigned
+on the next online sign-in to this ledger. To update the wallet balance,
+assign the transaction to its wallet and check the opening-balance flag.
+A live session still supports the usual manual entry form.
+
+The switch is opt-in per browser and expires with the current remembered
+period. Explicit sign-out, forgetting this browser or switching accounts
+disables the option locally. Remote changes cannot reach a disconnected
+device immediately. Queued entries survive. Keep site data and sign in again
+to sync. Never enable this on a shared device.
+
 ### Install and check offline sync
 
 Sign in at the permanent HTTPS domain. Use Settings → Data & sync → Install app

@@ -168,7 +168,7 @@ function checkDay() {
 document.addEventListener("visibilitychange", checkDay);
 setInterval(checkDay, 60000);
 options.querySelector(".settings-rail form").addEventListener("submit", () => {
-  disableOffline();
+  disableOffline(true);
 });
 
 const install = document.querySelector("#install");

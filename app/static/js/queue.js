@@ -1,4 +1,4 @@
-import {scope, enabled, disableOffline, seal} from "./offline-key.js";
+import {scope, enabled, disableOffline, seal, captureOnly} from "./offline-key.js";
 // IndexedDB commits before the UI acknowledges an offline save.
 let database;
 function openQueue() {
@@ -40,7 +40,7 @@ export async function enqueue(items, key = crypto.randomUUID(), transfer = false
   try {
     const kind = transfer ? "movements" : "transactions";
     const envelope = await seal(transfer ? items[0] : {items}, kind, key);
-    if (!enabled()) throw Error("Session changed");
+    if (!enabled() && !captureOnly()) throw Error("Session changed");
     await store("readwrite", entries => entries.put({envelope, key, kind, count:items.length, time:Date.now()}));
   } catch {
     throw new Error("Couldn’t save on this device. Keep this page open and retry when connected.");
@@ -67,7 +67,11 @@ async function send(batch, token) {
 
 async function drain() {
   clearTimeout(timer);
-  if (!enabled()) return status("");
+  if (!enabled()) {
+    if (captureOnly() && await pendingCount())
+      return status("Saved on this device. Sign in online to sync.", false, navigator.onLine, "pending");
+    return status("");
+  }
   const pending = await store("readonly", entries => entries.getAll());
   if (!pending.length) {
     status("");

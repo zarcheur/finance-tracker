@@ -1,4 +1,4 @@
-import {disableOffline, setDeadline} from "./offline-key.js";
+import {disableOffline, setDeadline, captureReady, setCapture} from "./offline-key.js";
 import {prefs, sharePreferences} from "./preferences.js";
 import {el} from "./transaction-ui.js";
 import {api} from "./api.js";
@@ -35,6 +35,33 @@ export function setupAccess(trigger,dialog,confirm) {
   // Express server deadlines on this device's clock, including devices with clock skew.
   const offset=Date.now()-Number(panel.dataset.now)*1000;
   const expires=Number(panel.dataset.expires)*1000+offset;
+  const capture=byId("allow-capture");
+  const captureStatus=byId("capture-status");
+  function updateTrust(seconds) {
+    const until=Number(seconds)*1000+offset;
+    const trusted=Boolean(seconds && until>Date.now());
+    byId("capture-options").hidden=!trusted;
+    if (!trusted) { setCapture(0); captureStatus.textContent=""; }
+    capture.checked=trusted && captureReady();
+  }
+  updateTrust(+panel.dataset.remembered);
+  capture.onchange=async()=>{
+    capture.disabled=true;
+    try {
+      if (capture.checked) {
+        const ready=await navigator.serviceWorker.getRegistration();
+        if (!ready?.active || ready.waiting || !await caches.match("/offline") || !window.indexedDB)
+          throw Error("Close all tracker tabs, reopen online and allow site storage before trying again.");
+        const current=await api("security/presence");
+        if (!current.remembered_until) throw Error("Remember this browser first.");
+        setCapture(current.remembered_until*1000+offset);
+      } else setCapture(0);
+      captureStatus.textContent=capture.checked ? "Ready for offline expenses on this browser." : "Locked entry turned off.";
+    } catch (error) {
+      capture.checked=captureReady();
+      captureStatus.textContent=error.message;
+    } finally { capture.disabled=false; }
+  };
   const away=byId("lock-away");
   const privacy=byId("private-start");
   away.checked=read("lock-away")==="true";
@@ -86,6 +113,7 @@ export function setupAccess(trigger,dialog,confirm) {
     if (locked) return;
     try {
       const result=await api("security/presence",active?"POST":"GET");
+      updateTrust(result.remembered_until);
       if (timeout!==result.idle) {
         timeout=result.idle;
         delay.value=String(timeout);
@@ -164,7 +192,9 @@ export function setupAccess(trigger,dialog,confirm) {
       byId("trusted-list").replaceChildren(...data.trusted.map(item=>row(
         item.label+(item.current?" · This browser":""),"Until "+stamp(item.until),"Forget",()=>manage("forget",item.id)
       )));
-      byId("remember-device").hidden=data.trusted.some(item=>item.current);
+      const current=data.trusted.find(item=>item.current);
+      byId("remember-device").hidden=Boolean(current);
+      updateTrust(current?.until);
       byId("activity-list").replaceChildren(...data.events.map(item=>row(item.event,item.label+" · "+stamp(item.at))));
     } catch {status.textContent="Unable to load security activity. Reopen Settings to retry.";}
   }

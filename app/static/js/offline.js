@@ -1,4 +1,4 @@
-import {cachedWallets, enabled as canSave} from "./offline-key.js";
+import {cachedWallets, enabled as canSave, captureOnly} from "./offline-key.js";
 import {centavos, formatPesoInput, today} from "./format.js";
 import {enqueue, setupSync} from "./queue.js";
 
@@ -30,8 +30,29 @@ function loadWallets() {
 const feedback = document.querySelector("#quick-feedback");
 const button = form.querySelector("button");
 
+let wasLocked = false;
 function connection() {
-  const enabled = canSave();
+  const locked = captureOnly();
+  const enabled = locked || canSave();
+  if (locked && !wasLocked) {
+    // Never reinterpret an income or transfer draft as an expense on timeout.
+    if (type.value !== "expense") {
+      form.reset();
+      date.value = date.max = today();
+      feedback.textContent = "Session ended. Draft cleared. Only new expenses can be saved while locked.";
+    } else if (wallet.value && (amount.value || description.value)) {
+      feedback.textContent = "Session ended. Check this expense before saving without a wallet.";
+    }
+    target.replaceChildren();
+    type.value = "expense";
+    wallet.replaceChildren(new Option("Unassigned",""));
+    filter();
+  }
+  wasLocked = locked;
+  button.textContent = locked ? "Save expense on this device" : "Save transaction";
+  const hint = document.querySelector("#wallet-hint");
+  if (hint) hint.hidden = locked;
+  type.parentElement.hidden = wallet.parentElement.hidden = locked;
   if (!enabled) {
     form.reset();
     wallet.replaceChildren();
@@ -40,6 +61,7 @@ function connection() {
   form.hidden = !enabled;
   if (document.querySelector("#return")) document.querySelector("#return").hidden = !navigator.onLine;
   document.querySelector("#connection").textContent = !enabled ? "Log in online to enable offline entry." :
+    locked ? "Expense only. Sign in when online to sync, then assign a wallet." :
     navigator.onLine ? "Connected. Entries will sync to your tracker." :
       "Offline. Enter the details manually, then reconnect to sync.";
 }
@@ -60,7 +82,9 @@ date.value = date.max = today();
 type.addEventListener("change", filter);
 form.addEventListener("submit", async event => {
   event.preventDefault();
-  if (button.disabled || form.hidden) return;
+  const previous = wasLocked;
+  connection();
+  if (previous !== wasLocked || button.disabled || form.hidden) return;
   const cents = centavos(amount.value);
   if (!cents || !description.value.trim()) {
     feedback.textContent = "Enter a positive amount up to ₱10,000,000 and a description.";
@@ -86,7 +110,7 @@ form.addEventListener("submit", async event => {
     form.reset();
     date.value = date.max = today();
     filter();
-    feedback.textContent = "Entry saved.";
+    feedback.textContent = captureOnly() ? "Expense saved on this device." : "Entry saved.";
   } catch (error) {
     feedback.textContent = error.message;
   } finally {

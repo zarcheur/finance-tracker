@@ -29,7 +29,7 @@ export function setupData(trigger,dialog,state) {
       if(dialog.open) previous?.focus({preventScroll:true});
     }
     if(event==="logout") {
-      disableOffline();
+      disableOffline(true);
       location.replace("/login");
     }
     if(event==="restored") {

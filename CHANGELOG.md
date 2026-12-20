@@ -1,5 +1,10 @@
 # Finance Tracker releases
 
+## Unreleased · Offline expenses while locked
+
+- Let remembered private browsers opt into encrypted expense capture after session expiry. Sign in online to sync, then assign a wallet.
+- Offer cached entry on offline login navigation. Keep the ledger, transfers and wallet information locked.
+
 ## 2.4.1 · Cross-device Sync & Privacy Improvements · 2026-12-15
 
 - Sync theme skin and mode, display name and profile emoji across signed-in devices.

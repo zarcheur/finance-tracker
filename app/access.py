@@ -100,6 +100,16 @@ def valid_session():
     return g.access_row is not None
 
 
+def remembered_until():
+    """Bound optional write-only capture to this browser's existing trust period."""
+    token = request.cookies.get(COOKIE)
+    if not token or not valid_session() or digest(token) != g.access_row.device:
+        return 0
+    with db.engine.connect() as conn:
+        return conn.scalar(select(devices.c.until).where(
+            owned(devices), devices.c.id == g.access_row.device, devices.c.until > int(time()))) or 0
+
+
 def end_session(reason):
     if current_app.config["FIREBASE_WEB"] and session.get("sid") and valid_session():
         with db.engine.begin() as conn:
@@ -136,7 +146,7 @@ def presence():
         with db.engine.begin() as conn:
             now = int(time())
             conn.execute(update(sessions).where(live(now), sessions.c.id == g.access_row.id).values(active=now))
-    return jsonify(idle=g.access_row.idle, expires=g.access_row.expires)
+    return jsonify(idle=g.access_row.idle, expires=g.access_row.expires, remembered_until=remembered_until())
 
 
 @access.post("/lock")

@@ -104,3 +104,18 @@ def test_activity_survives_restore_and_password_change(app):
     assert a.get(PULSE).status_code==b.get(PULSE).status_code==401
     events={r["event"] for r in login(app,"alice").get(LIST).json["events"]}
     assert {"Password change reported","Backup downloaded","Ledger restored","Session revoked"} <= events
+
+
+def test_locked_expense_trust_window(app):
+    client = login(app, "alice")
+    assert client.get(PULSE).json["remembered_until"] == 0
+    assert manage(client, "trust").status_code == 200
+    browser = client.get(LIST).json["trusted"][0]
+    assert client.get(PULSE).json["remembered_until"] == browser["until"]
+    assert f'data-remembered="{browser["until"]}"' in client.get("/").text
+    assert str(browser["until"]) not in client.get("/offline").text
+    assert manage(client, "forget", browser["id"]).status_code == 200
+    assert client.get(PULSE).json["remembered_until"] == 0
+    assert client.post("/api/security/lock").status_code == 200
+    assert client.get(PULSE).status_code == 401
+    assert client.get("/api/sync-session").status_code == 401

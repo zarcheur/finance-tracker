@@ -1,5 +1,5 @@
 // Only the empty entry form and its public assets belong in offline storage.
-const cacheName = "finance-entry-v17";
+const cacheName = "finance-entry-v18";
 const assets = [
   "/offline", "/static/css/styles.css", "/static/css/fonts.css", "/static/css/themes.css",
   "/static/fonts/fraunces.woff2", "/static/fonts/nunito-sans.woff2",
@@ -27,7 +27,7 @@ self.addEventListener("fetch", event => {
   const {request} = event;
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
-  const entry = request.mode === "navigate" && ["/", "/offline"].includes(url.pathname);
+  const entry = request.mode === "navigate" && ["/", "/offline", "/login"].includes(url.pathname);
   if (!entry && !assets.includes(url.pathname)) return;
   event.respondWith((async () => {
     try {
