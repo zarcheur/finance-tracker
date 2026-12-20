@@ -1,4 +1,4 @@
-# Owner sign-in · 2.4.1 development
+# Owner sign-in · 2.4.2
 
 Flask supports one owner. Do not use this build for public registration or
 point a development instance at production data. The server scopes records and backups to the verified owner. Offline entries use an

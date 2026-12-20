@@ -1,4 +1,4 @@
-# Finance Tracker 2.4.1
+# Finance Tracker 2.4.2
 
 A single-owner tracker for Philippine pesos. Review natural-language entries,
 filter transactions, explore monthly insights and add transactions offline.
@@ -250,7 +250,7 @@ without the end-date column need this one-time migration after backup.
 Run `ALTER TABLE payables ADD COLUMN end_on DATE;` before starting the new build.
 A fresh database or an upgrade from 2.1 creates the complete table on startup.
 
-### Optional expense entry while locked • development
+### Optional expense entry while locked
 
 On a private device with a connection, sign in and open Settings → Account →
 Devices & sessions → Remembered browsers. Remember this browser if needed.
